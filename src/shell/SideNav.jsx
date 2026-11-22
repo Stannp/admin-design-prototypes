@@ -20,6 +20,7 @@ const SideIcon = ({ name }) => {
     note: "M4 4h16v16H4zM8 8h8M8 12h8M8 16h5",
     pro: "M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5",
     trash: "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6",
+    key: "M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zM15.5 7.5l3 3L22 7l-3-3",
   };
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -76,6 +77,9 @@ const SideNav = ({ active: current = "Accounts" }) => {
         <Item icon="file" label="Payment Acknowledgements"/>
         <Item icon="note" label="Credit Notes"/>
         <Item icon="pro" label="Proformas"/>
+      </Group>
+      <Group title="Developers">
+        <Item icon="key" label="OAuth Apps"/>
       </Group>
     </nav>
   );

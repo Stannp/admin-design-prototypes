@@ -4,8 +4,9 @@ import { Routes, Route, Link } from 'react-router-dom';
 import ViewAccountPrototype from './prototypes/view-account';
 import AccountDeletionsPrototype from './prototypes/account-deletions';
 import SignalsFeedPrototype from './prototypes/signals-feed';
+import OAuthAppsPrototype from './prototypes/oauth-apps';
 
-const prototypes = [ViewAccountPrototype, AccountDeletionsPrototype, SignalsFeedPrototype];
+const prototypes = [ViewAccountPrototype, AccountDeletionsPrototype, SignalsFeedPrototype, OAuthAppsPrototype];
 
 const STATUS_STYLES = {
   idea:     { label: "Idea",             desc: "Being explored",       bg: "rgba(252,185,29,0.15)", fg: "#8A6300", dot: "#FCB91D" },
@@ -86,6 +87,7 @@ export default function App() {
       <Route path="/view-account/*" element={<ViewAccountPrototype />} />
       <Route path="/account-deletions/*" element={<AccountDeletionsPrototype />} />
       <Route path="/signals-feed/*" element={<SignalsFeedPrototype />} />
+      <Route path="/oauth-apps/*" element={<OAuthAppsPrototype />} />
       <Route path="*" element={<PrototypePicker />} />
     </Routes>
   );
