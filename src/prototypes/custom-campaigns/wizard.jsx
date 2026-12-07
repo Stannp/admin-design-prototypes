@@ -4,6 +4,7 @@ import {
   Notice, Breadcrumb, KV, money, fmtDate,
 } from './ui';
 import { ADDONS } from './data';
+import { ApprovalModal } from './campaign';
 
 const STEPS = ["Details", "Artwork", "Recipients", "Production note", "Price and billing", "Review and schedule"];
 
@@ -207,6 +208,7 @@ const validateStep = (step, d, region) => {
 
 export default function NewBulkMailer({ account, formats, templates, draft, setDraft, demo, onCancel, onCreateFormat, onSubmit, onToast }) {
   const [errors, setErrors] = useState({});
+  const [askApproval, setAskApproval] = useState(false);
   const [maxReached, setMaxReached] = useState(draft.editingId ? STEPS.length - 1 : draft.step);
   const step = draft.step;
   const set = (k) => (e) => setDraft(d => ({ ...d, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
@@ -321,6 +323,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
           {step === 5 && (
             <>
               <button className={btnSecondary} onClick={() => onToast("Proof downloaded: " + (draft.name || "bulk-mailer") + " – proof.pdf")}><Icon d={ICONS.download} /> Download proof</button>
+              <button className={btnSecondary} onClick={() => setAskApproval(true)}><Icon d={ICONS.mail} /> Send for director approval</button>
               <button className={btnGreen} onClick={() => onSubmit("schedule")}><Icon d={ICONS.check} /> Schedule Bulk Mailer</button>
             </>
           )}
@@ -328,6 +331,14 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
           <button className={btnSecondary} onClick={onCancel}>Cancel</button>
         </div>
       </div>
+
+      {askApproval && (
+        <ApprovalModal account={account} onClose={() => setAskApproval(false)}
+          details={{ name: draft.name, formatName: fmt?.name, price: draft.price, quoteRef: draft.quoteRef, sendDate: draft.sendDate, recipients: group?.count }}
+          subtitle="Saves the Bulk Mailer as a draft and emails the director. You can schedule it afterwards. They reply by email, as today."
+          sendLabel="Save draft and send email"
+          onSend={(r) => { setAskApproval(false); onSubmit("draft", r); }} />
+      )}
     </>
   );
 }

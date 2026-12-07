@@ -22,7 +22,7 @@ export const ICONS = {
   flask: "M9 3h6M10 3v6L4 19a2 2 0 0 0 1.7 3h12.6a2 2 0 0 0 1.7-3L14 9V3",
 };
 
-export const btnBase = "inline-flex items-center gap-2 px-4 py-2.5 rounded-md font-sans font-semibold text-sm border cursor-pointer transition-[filter,background] disabled:opacity-40 disabled:cursor-not-allowed";
+export const btnBase = "inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-md font-sans font-semibold text-sm border cursor-pointer transition-[filter,background] disabled:opacity-40 disabled:cursor-not-allowed";
 export const btnPrimary = `${btnBase} border-transparent bg-indigo text-white hover:bg-indigo-hover`;
 export const btnOrange = `${btnBase} border-transparent bg-orange text-white hover:brightness-110`;
 export const btnGreen = `${btnBase} border-transparent bg-green text-white hover:brightness-110`;

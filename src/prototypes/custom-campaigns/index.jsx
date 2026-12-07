@@ -57,7 +57,7 @@ export default function CustomCampaignsPrototype() {
   const scheduledText = "Scheduled. Now shows in the customer's account. Sales notified to raise the invoice.";
 
   // Wizard finished: save as draft or schedule. Also used when editing a draft.
-  const submit = (action) => {
+  const submit = (action, approval) => {
     const fmt = formats.find(f => f.code === draft.format);
     const group = account.groups.find(g => g.id === draft.groupId);
     const fields = {
@@ -71,23 +71,37 @@ export default function CustomCampaignsPrototype() {
       updateCampaign(id, c => {
         let audit = [...c.audit, { at: nowStamp(), who: pp, text: "Draft edited" }];
         if (action === "schedule") audit = [...audit, { at: nowStamp(), who: pp, text: scheduledText }];
-        return { ...c, ...fields, status: action === "schedule" ? "Scheduled" : "Draft", audit };
+        let approvalRequests = c.approvalRequests || [];
+        if (approval) {
+          audit = [...audit, { at: nowStamp(), who: pp, text: `Director approval email sent to ${approval.to}` }];
+          approvalRequests = [...approvalRequests, { to: approval.to, by: pp, at: nowStamp(), note: approval.note }];
+        }
+        return { ...c, ...fields, status: action === "schedule" ? "Scheduled" : "Draft", audit, approvalRequests };
       });
     } else {
       id = nextId++;
       const audit = [{ at: nowStamp(), who: pp, text: "Set up in the admin tool" }];
       if (action === "schedule") audit.push({ at: nowStamp(), who: pp, text: scheduledText });
-      const c = { id, ...fields, by: pp, createdBy: pp, status: action === "schedule" ? "Scheduled" : "Draft", audit };
+      if (approval) audit.push({ at: nowStamp(), who: pp, text: `Director approval email sent to ${approval.to}` });
+      const c = { id, ...fields, by: pp, createdBy: pp, status: action === "schedule" ? "Scheduled" : "Draft", audit,
+        approvalRequests: approval ? [{ to: approval.to, by: pp, at: nowStamp(), note: approval.note }] : [] };
       setCampaigns(all => ({ ...all, [acctKey]: [c, ...all[acctKey]] }));
     }
     setDraft(EMPTY_DRAFT);
-    showToast(action === "schedule" ? "Bulk Mailer scheduled" : draft.editingId ? "Changes saved" : "Saved as draft. It's hidden from the customer.");
+    showToast(approval ? `Saved as draft and approval email sent to ${approval.to}` : action === "schedule" ? "Bulk Mailer scheduled" : draft.editingId ? "Changes saved" : "Saved as draft. It's hidden from the customer.");
     go(`campaign/${id}`);
   };
 
   const schedule = (id) => {
     updateCampaign(id, c => ({ ...c, status: "Scheduled", audit: [...c.audit, { at: nowStamp(), who: pp, text: scheduledText }] }));
     showToast("Bulk Mailer scheduled");
+  };
+  const requestApproval = (id, { to, note }) => {
+    const at = nowStamp();
+    updateCampaign(id, c => ({ ...c,
+      approvalRequests: [...(c.approvalRequests || []), { to, by: pp, at, note }],
+      audit: [...c.audit, { at, who: pp, text: `Director approval email sent to ${to}` }] }));
+    showToast(`Approval email sent to ${to}`);
   };
   const editDraft = (c) => {
     const group = account.groups.find(g => g.name === c.groupName);
@@ -119,7 +133,7 @@ export default function CustomCampaignsPrototype() {
     const c = list.find(x => String(x.id) === parts[1]);
     page = !c
       ? <div className="text-d-fg-3">Bulk Mailer not found. <span className="underline cursor-pointer" onClick={() => go()}>Back to the account</span></div>
-      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={() => editDraft(c)} onToast={showToast} />;
+      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={() => editDraft(c)} onRequestApproval={(r) => requestApproval(c.id, r)} onToast={showToast} />;
   } else if (parts[0] === "formats") {
     nav = "Format Templates";
     if (parts[1] === "new") {

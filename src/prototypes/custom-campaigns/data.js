@@ -5,6 +5,13 @@ export const STAFF = {
   director: { name: "Jordan Lee", role: "Director" },
 };
 
+// Who "Send for director approval" can email (made-up names)
+export const DIRECTORS = [
+  { name: "Jordan Lee", email: "jordan.lee@…" },
+  { name: "Priya Shah", email: "priya.shah@…" },
+  { name: "Morgan Ellis", email: "morgan.ellis@…" },
+];
+
 export const ACCOUNTS = {
   uk: {
     id: 48213,
