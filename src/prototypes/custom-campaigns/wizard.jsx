@@ -13,10 +13,20 @@ export const EMPTY_DRAFT = {
   groupId: null, note: "", price: "", quoteRef: "", quoteApproved: false, step: 0,
 };
 
-const Stepper = ({ steps, step, onJump, maxReached }) => (
+// `skipped` maps a step index to the label shown while that step isn't needed (e.g. Artwork when a template is used)
+const Stepper = ({ steps, step, onJump, maxReached, skipped = {} }) => (
   <ol className="flex items-center gap-2 m-0 p-0 list-none mb-6 flex-wrap">
     {steps.map((s, i) => {
       const done = i < step, current = i === step, reachable = i <= maxReached;
+      if (skipped[i]) return (
+        <li key={s} className="flex items-center gap-2">
+          <span title="Not needed: the artwork comes from the template" className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold font-sans border border-dashed border-d-border text-d-fg-4 opacity-70 cursor-default">
+            <span className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] bg-d-card-2 text-d-fg-4">–</span>
+            {skipped[i]}
+          </span>
+          {i < steps.length - 1 && <span className="w-4 h-px bg-d-border-2" />}
+        </li>
+      );
       return (
         <li key={s} className="flex items-center gap-2">
           <button disabled={!reachable} onClick={() => reachable && onJump(i)}
@@ -113,7 +123,7 @@ const AddonPicker = ({ region, value, onChange, invalid }) => {
 export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true, error }) => {
   const [q, setQ] = useState("");
   const src = draft.artSource;
-  const setSrc = (s) => setDraft(d => ({ ...d, artSource: s, artwork: "", variables: [], templateId: null }));
+  const setSrc = (s) => setDraft(d => ({ ...d, artSource: s, artwork: "", variables: [], templateId: null, fromTemplateStart: false }));
   const sources = [["pdf", "Upload a PDF", "Finished artwork from the customer"], ["designer", "Build it in the Designer", "For variables, custom fields and layout changes"]];
   if (allowTemplate) sources.push(["template", "Use one of the customer's templates", "Start from a template already on their account"]);
   return (
@@ -156,10 +166,11 @@ export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true
       ))}
 
       {src === "template" && (
-        <PickList placeholder={{ text: "Search the customer's templates", value: q, onChange: setQ }} empty="No templates match."
-          rows={templates.filter(t => !q || t.name.toLowerCase().includes(q.toLowerCase())).map(t => (
+        <PickList placeholder={{ text: draft.format ? `Search the customer's ${draft.format} templates` : "Search the customer's templates", value: q, onChange: setQ }}
+          empty={draft.format ? `The customer has no templates on ${draft.format}${q ? ` matching "${q}"` : ""}. Set one up on the Templates tab, or use a PDF or the Designer.` : "No templates match."}
+          rows={templates.filter(t => !draft.format || t.format === draft.format).filter(t => !q || t.name.toLowerCase().includes(q.toLowerCase())).map(t => (
             <label key={t.id} className={rowCls(draft.templateId === t.id)}>
-              <input type="radio" checked={draft.templateId === t.id} onChange={() => setDraft(d => ({ ...d, templateId: t.id, artwork: `Template: ${t.name}`, variables: t.variables }))} className="accent-[#415DE5]" />
+              <input type="radio" checked={draft.templateId === t.id} onChange={() => setDraft(d => ({ ...d, templateId: t.id, fromTemplateStart: false, artwork: `Template: ${t.name}`, variables: t.variables }))} className="accent-[#415DE5]" />
               <span className="text-sm text-d-fg flex-1">{t.name}</span>
               <code className="font-mono text-xs text-d-fg-3">{t.format}</code>
               {t.by && <Pill tone="indigo">Staff</Pill>}
@@ -168,6 +179,28 @@ export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true
       )}
       {error && <span className="text-xs text-d-red-fg">{error}</span>}
     </div>
+  );
+};
+
+const TemplatePicker = ({ templates, value, onChange }) => {
+  const [q, setQ] = useState("");
+  const list = templates.filter(t => !q || (t.name + " " + t.format).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <PickList placeholder={{ text: `Search ${templates.length} templates`, value: q, onChange: setQ }} empty={`No templates match "${q}".`}
+      rows={[
+        <label key="none" className={rowCls(!value)}>
+          <input type="radio" checked={!value} onChange={() => onChange(null)} className="accent-[#415DE5]" />
+          <span className="text-sm text-d-fg-2 flex-1">No template – choose the format and artwork myself</span>
+        </label>,
+        ...list.map(t => (
+          <label key={t.id} className={rowCls(value === t.id)}>
+            <input type="radio" checked={value === t.id} onChange={() => onChange(t)} className="accent-[#415DE5]" />
+            <span className="text-sm text-d-fg flex-1">{t.name}</span>
+            <code className="font-mono text-xs text-d-fg-3 w-48">{t.format}</code>
+            {t.by ? <Pill tone="indigo">Set up by staff</Pill> : <Pill tone="neutral">Customer's</Pill>}
+          </label>
+        )),
+      ]} />
   );
 };
 
@@ -213,7 +246,11 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
   const step = draft.step;
   const set = (k) => (e) => setDraft(d => ({ ...d, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const go = (s) => { setDraft(d => ({ ...d, step: s })); setMaxReached(m => Math.max(m, s)); setErrors({}); };
-  const next = () => { const e = validateStep(step, draft, account.region); setErrors(e); if (Object.keys(e).length === 0) go(step + 1); };
+  // With a template, the Artwork step (1) is skipped in both directions
+  const usingTemplate = !!draft.templateId && !!draft.fromTemplateStart;
+  const nextStep = (s) => (usingTemplate && s + 1 === 1 ? 2 : s + 1);
+  const prevStep = (s) => (usingTemplate && s - 1 === 1 ? 0 : s - 1);
+  const next = () => { const e = validateStep(step, draft, account.region); setErrors(e); if (Object.keys(e).length === 0) go(nextStep(step)); };
   const fillDemo = () => { setErrors({}); setDraft(d => ({ ...d, ...demo })); setMaxReached(STEPS.length - 1); };
 
   const fmt = formats.find(f => f.code === draft.format);
@@ -233,7 +270,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
         {!editing && <button className={btnDemo} onClick={fillDemo}>Fill all steps (demo)</button>}
       </div>
 
-      <Stepper steps={STEPS} step={step} onJump={go} maxReached={maxReached} />
+      <Stepper steps={STEPS} step={step} onJump={go} maxReached={maxReached} skipped={usingTemplate ? { 1: "Artwork · from template" } : {}} />
 
       <div className="max-w-4xl">
         {step === 0 && (
@@ -242,8 +279,18 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
               <Field label="Name" required error={errors.name} className="col-span-2">
                 <Input value={draft.name} onChange={set("name")} invalid={!!errors.name} placeholder="e.g. Spring offer – C5 pack" />
               </Field>
-              <Field label="Format" required error={errors.format} className="col-span-2" hint="Every format for this account's region, including staff-only formats customers can't choose.">
-                <FormatPicker formats={formats} region={account.region} value={draft.format} onChange={set("format")} onCreateFormat={onCreateFormat} invalid={!!errors.format} />
+              <Field label="Start from a template (optional)" className="col-span-2" hint="Fills in the format and artwork from one of the customer's templates, including ones Pre-production set up for them.">
+                <TemplatePicker templates={templates} value={draft.templateId}
+                  onChange={(t) => setDraft(d => t
+                    ? { ...d, templateId: t.id, fromTemplateStart: true, format: t.format, artSource: "template", artwork: `Template: ${t.name}`, variables: t.variables }
+                    : { ...d, templateId: null, fromTemplateStart: false, artSource: "pdf", artwork: "", variables: [] })} />
+              </Field>
+              <Field label="Format" required error={errors.format} className="col-span-2" hint={draft.templateId ? "Set by the template. Choosing a different format removes the template." : "Every format for this account's region, including staff-only formats customers can't choose."}>
+                <FormatPicker formats={formats} region={account.region} value={draft.format} invalid={!!errors.format} onCreateFormat={onCreateFormat}
+                  onChange={(code) => setDraft(d => {
+                    const t = templates.find(x => x.id === d.templateId);
+                    return t && t.format !== code ? { ...d, format: code, templateId: null, artSource: "pdf", artwork: "", variables: [] } : { ...d, format: code };
+                  })} />
               </Field>
               <Field label="Add-ons" required error={errors.addons} className="col-span-2" hint="Postage, paper, tracking and production extras, including staff-only ones.">
                 <AddonPicker region={account.region} value={draft.addons} onChange={(v) => setDraft(d => ({ ...d, addons: v }))} invalid={!!errors.addons} />
@@ -318,7 +365,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
         )}
 
         <div className="flex gap-2.5 mt-6">
-          {step > 0 && <button className={btnSecondary} onClick={() => go(step - 1)}>Back</button>}
+          {step > 0 && <button className={btnSecondary} onClick={() => go(prevStep(step))}>Back</button>}
           {step < 5 && <button className={btnPrimary} onClick={next}>Next</button>}
           {step === 5 && (
             <>

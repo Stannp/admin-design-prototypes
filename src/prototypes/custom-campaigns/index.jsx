@@ -24,6 +24,7 @@ const SCENARIOS = [
 
 let nextId = 704001;
 let nextTemplateId = 9901;
+let seq = 1; // orders approval requests and replies on the Bulk Mailer page
 
 export default function CustomCampaignsPrototype() {
   const navigate = useNavigate();
@@ -74,7 +75,7 @@ export default function CustomCampaignsPrototype() {
         let approvalRequests = c.approvalRequests || [];
         if (approval) {
           audit = [...audit, { at: nowStamp(), who: pp, text: `Director approval email sent to ${approval.to}` }];
-          approvalRequests = [...approvalRequests, { to: approval.to, by: pp, at: nowStamp(), note: approval.note }];
+          approvalRequests = [...approvalRequests, { to: approval.to, by: pp, at: nowStamp(), note: approval.note, seq: seq++ }];
         }
         return { ...c, ...fields, status: action === "schedule" ? "Scheduled" : "Draft", audit, approvalRequests };
       });
@@ -84,7 +85,7 @@ export default function CustomCampaignsPrototype() {
       if (action === "schedule") audit.push({ at: nowStamp(), who: pp, text: scheduledText });
       if (approval) audit.push({ at: nowStamp(), who: pp, text: `Director approval email sent to ${approval.to}` });
       const c = { id, ...fields, by: pp, createdBy: pp, status: action === "schedule" ? "Scheduled" : "Draft", audit,
-        approvalRequests: approval ? [{ to: approval.to, by: pp, at: nowStamp(), note: approval.note }] : [] };
+        approvalRequests: approval ? [{ to: approval.to, by: pp, at: nowStamp(), note: approval.note, seq: seq++ }] : [] };
       setCampaigns(all => ({ ...all, [acctKey]: [c, ...all[acctKey]] }));
     }
     setDraft(EMPTY_DRAFT);
@@ -99,9 +100,16 @@ export default function CustomCampaignsPrototype() {
   const requestApproval = (id, { to, note }) => {
     const at = nowStamp();
     updateCampaign(id, c => ({ ...c,
-      approvalRequests: [...(c.approvalRequests || []), { to, by: pp, at, note }],
+      approvalRequests: [...(c.approvalRequests || []), { to, by: pp, at, note, seq: seq++ }],
       audit: [...c.audit, { at, who: pp, text: `Director approval email sent to ${to}` }] }));
     showToast(`Approval email sent to ${to}`);
+  };
+  const recordReply = (id, { from, outcome, received, note }) => {
+    const at = nowStamp();
+    updateCampaign(id, c => ({ ...c,
+      approvalReplies: [...(c.approvalReplies || []), { from, outcome, received, note, recordedBy: pp, at, seq: seq++ }],
+      audit: [...c.audit, { at, who: pp, text: `Director's reply recorded: ${outcome} by ${from}${note ? ` – "${note}"` : ""}` }] }));
+    showToast(`Recorded: ${outcome} by ${from}`);
   };
   const editDraft = (c) => {
     const group = account.groups.find(g => g.name === c.groupName);
@@ -133,7 +141,7 @@ export default function CustomCampaignsPrototype() {
     const c = list.find(x => String(x.id) === parts[1]);
     page = !c
       ? <div className="text-d-fg-3">Bulk Mailer not found. <span className="underline cursor-pointer" onClick={() => go()}>Back to the account</span></div>
-      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={() => editDraft(c)} onRequestApproval={(r) => requestApproval(c.id, r)} onToast={showToast} />;
+      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={() => editDraft(c)} onRequestApproval={(r) => requestApproval(c.id, r)} onRecordReply={(r) => recordReply(c.id, r)} onToast={showToast} />;
   } else if (parts[0] === "formats") {
     nav = "Format Templates";
     if (parts[1] === "new") {
