@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Icon, ICONS, btnPrimary, btnSecondary, btnGreen, btnDemo, Pill, Card, Field, Input, Textarea,
-  Notice, Breadcrumb, KV, money, fmtDate,
+  Notice, Breadcrumb, KV, money, fmtDate, pruneErrors, GatedButton, scrollToFirstError,
 } from './ui';
 import { ADDONS } from './data';
 import { ApprovalModal } from './campaign';
@@ -9,7 +9,7 @@ import { ApprovalModal } from './campaign';
 const STEPS = ["Details", "Artwork", "Recipients", "Production note", "Price and billing", "Review and schedule"];
 
 export const EMPTY_DRAFT = {
-  editingId: null, name: "", format: "", addons: [], sendDate: "", artSource: "pdf", artwork: "", variables: [], templateId: null,
+  editingId: null, name: "", format: "", addons: [], sendDate: "", artSource: "designer", artwork: "", variables: [], templateId: null,
   groupId: null, note: "", price: "", quoteRef: "", quoteApproved: false, step: 0,
 };
 
@@ -112,7 +112,7 @@ const AddonPicker = ({ region, value, onChange, invalid }) => {
           <input type={a.group === "Postage" ? "radio" : "checkbox"} checked={value.includes(a.id)} onChange={() => toggle(a)} className="accent-[#415DE5]" />
           <span className="text-sm text-d-fg flex-1">{a.name}</span>
           <span className="text-xs text-d-fg-3 w-40">{a.group}</span>
-          {a.staffOnly ? <Pill tone="orange">Staff only</Pill> : <Pill tone="neutral">Customer add-on</Pill>}
+          {a.staffOnly ? <Pill tone="orange">Custom</Pill> : <Pill tone="neutral">Standard</Pill>}
         </label>
       ))}
       footer={<span className="text-d-fg-3">{value.length} selected. Choose one Postage add-on.</span>} />
@@ -124,8 +124,10 @@ export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true
   const [q, setQ] = useState("");
   const src = draft.artSource;
   const setSrc = (s) => setDraft(d => ({ ...d, artSource: s, artwork: "", variables: [], templateId: null, fromTemplateStart: false }));
-  const sources = [["pdf", "Upload a PDF", "Finished artwork from the customer"], ["designer", "Build it in the Designer", "For variables, custom fields and layout changes"]];
+  // Same order as the campaign wizard: Designer, customer template, PDF
+  const sources = [["designer", "Build it in the Designer", "For variables, custom fields and layout changes"]];
   if (allowTemplate) sources.push(["template", "Use one of the customer's templates", "Start from a template already on their account"]);
+  sources.push(["pdf", "Upload a PDF", "Finished artwork from the customer"]);
   return (
     <div className="flex flex-col gap-5">
       <div className={`grid gap-3 ${allowTemplate ? "grid-cols-3" : "grid-cols-2"}`}>
@@ -220,6 +222,11 @@ const RecipientPicker = ({ groups, value, onChange, invalid }) => {
   );
 };
 
+const MISSING_LABEL = {
+  name: "a name", format: "a format", addons: "a postage add-on", sendDate: "a dispatch date", artwork: "the artwork",
+  groupId: "a recipient list", price: "the agreed price", quoteRef: "the quote reference", quoteApproved: "the customer's quote approval",
+};
+
 const validateStep = (step, d, region) => {
   const e = {};
   if (step === 0) {
@@ -242,6 +249,12 @@ const validateStep = (step, d, region) => {
 export default function NewBulkMailer({ account, formats, templates, draft, setDraft, demo, onCancel, onCreateFormat, onSubmit, onToast }) {
   const [errors, setErrors] = useState({});
   const [askApproval, setAskApproval] = useState(false);
+  // Clear a field's error as soon as it's fixed
+  useEffect(() => {
+    if (!Object.keys(errors).length) return;
+    const kept = pruneErrors(errors, validateStep(draft.step, draft, account.region));
+    if (JSON.stringify(kept) !== JSON.stringify(errors)) setErrors(kept);
+  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const [maxReached, setMaxReached] = useState(draft.editingId ? STEPS.length - 1 : draft.step);
   const step = draft.step;
   const set = (k) => (e) => setDraft(d => ({ ...d, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
@@ -250,7 +263,9 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
   const usingTemplate = !!draft.templateId && !!draft.fromTemplateStart;
   const nextStep = (s) => (usingTemplate && s + 1 === 1 ? 2 : s + 1);
   const prevStep = (s) => (usingTemplate && s - 1 === 1 ? 0 : s - 1);
-  const next = () => { const e = validateStep(step, draft, account.region); setErrors(e); if (Object.keys(e).length === 0) go(nextStep(step)); };
+  const pending = validateStep(step, draft, account.region);
+  const missing = Object.keys(pending).map(k => MISSING_LABEL[k] || k);
+  const next = () => { setErrors(pending); if (Object.keys(pending).length === 0) go(nextStep(step)); else scrollToFirstError(); };
   const fillDemo = () => { setErrors({}); setDraft(d => ({ ...d, ...demo })); setMaxReached(STEPS.length - 1); };
 
   const fmt = formats.find(f => f.code === draft.format);
@@ -283,16 +298,16 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
                 <TemplatePicker templates={templates} value={draft.templateId}
                   onChange={(t) => setDraft(d => t
                     ? { ...d, templateId: t.id, fromTemplateStart: true, format: t.format, artSource: "template", artwork: `Template: ${t.name}`, variables: t.variables }
-                    : { ...d, templateId: null, fromTemplateStart: false, artSource: "pdf", artwork: "", variables: [] })} />
+                    : { ...d, templateId: null, fromTemplateStart: false, artSource: "designer", artwork: "", variables: [] })} />
               </Field>
               <Field label="Format" required error={errors.format} className="col-span-2" hint={draft.templateId ? "Set by the template. Choosing a different format removes the template." : "Every format for this account's region, including staff-only formats customers can't choose."}>
                 <FormatPicker formats={formats} region={account.region} value={draft.format} invalid={!!errors.format} onCreateFormat={onCreateFormat}
                   onChange={(code) => setDraft(d => {
                     const t = templates.find(x => x.id === d.templateId);
-                    return t && t.format !== code ? { ...d, format: code, templateId: null, artSource: "pdf", artwork: "", variables: [] } : { ...d, format: code };
+                    return t && t.format !== code ? { ...d, format: code, templateId: null, artSource: "designer", artwork: "", variables: [] } : { ...d, format: code };
                   })} />
               </Field>
-              <Field label="Add-ons" required error={errors.addons} className="col-span-2" hint="Postage, paper, tracking and production extras, including staff-only ones.">
+              <Field label="Add-ons" required error={errors.addons} className="col-span-2" hint="Postage, paper, tracking and production extras. Standard add-ons are the ones customers can choose; custom ones are set up by staff.">
                 <AddonPicker region={account.region} value={draft.addons} onChange={(v) => setDraft(d => ({ ...d, addons: v }))} invalid={!!errors.addons} />
               </Field>
               <Field label="Dispatch date" required error={errors.sendDate}>
@@ -366,7 +381,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
 
         <div className="flex gap-2.5 mt-6">
           {step > 0 && <button className={btnSecondary} onClick={() => go(prevStep(step))}>Back</button>}
-          {step < 5 && <button className={btnPrimary} onClick={next}>Next</button>}
+          {step < 5 && <GatedButton missing={missing} onClick={next} readyClass={btnPrimary}>Next</GatedButton>}
           {step === 5 && (
             <>
               <button className={btnSecondary} onClick={() => onToast("Proof downloaded: " + (draft.name || "bulk-mailer") + " – proof.pdf")}><Icon d={ICONS.download} /> Download proof</button>
@@ -374,7 +389,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
               <button className={btnGreen} onClick={() => onSubmit("schedule")}><Icon d={ICONS.check} /> Schedule Bulk Mailer</button>
             </>
           )}
-          <button className={`${btnSecondary} ml-auto`} onClick={() => onSubmit("draft")}>{editing ? "Save changes" : "Save as draft"}</button>
+          <button className={`${editing ? btnPrimary : btnSecondary} ml-auto`} onClick={() => onSubmit("draft")}>{editing ? "Save changes" : "Save as draft"}</button>
           <button className={btnSecondary} onClick={onCancel}>Cancel</button>
         </div>
       </div>
@@ -391,19 +406,32 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
 }
 
 // ---- Templates tab: Pre-production sets up a template the customer reuses ----
-export const EMPTY_TEMPLATE = { name: "", format: "", artSource: "pdf", artwork: "", variables: [], templateId: null, step: 0 };
+export const EMPTY_TEMPLATE = { name: "", format: "", artSource: "designer", artwork: "", variables: [], templateId: null, step: 0 };
 
 export function NewTemplate({ account, formats, templates, t, setT, onCancel, onSave, onCreateFormat, demoFormat }) {
   const [errors, setErrors] = useState({});
   const fmt = formats.find(f => f.code === t.format);
-  const next = () => {
+  const validateTpl = (x) => {
     const e = {};
-    if (!t.name.trim()) e.name = "Enter a template name.";
-    if (!t.format) e.format = "Choose a format.";
+    if (!x.name.trim()) e.name = "Enter a template name.";
+    if (!x.format) e.format = "Choose a format.";
+    if (x.step === 1 && !x.artwork) e.artwork = "Add the artwork.";
+    return e;
+  };
+  useEffect(() => {
+    if (!Object.keys(errors).length) return;
+    const kept = pruneErrors(errors, validateTpl(t));
+    if (JSON.stringify(kept) !== JSON.stringify(errors)) setErrors(kept);
+  }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tplPending = validateTpl(t);
+  const tplMissing = Object.keys(tplPending).map(k => MISSING_LABEL[k] || k);
+  const next = () => {
+    const e = validateTpl({ ...t, step: 0 });
     setErrors(e);
+    if (Object.keys(e).length) scrollToFirstError();
     if (Object.keys(e).length === 0) setT(x => ({ ...x, step: 1 }));
   };
-  const save = () => { if (!t.artwork) { setErrors({ artwork: "Add the artwork." }); return; } onSave({ name: t.name, format: t.format, variables: t.variables }); };
+  const save = () => { if (!t.artwork) { setErrors({ artwork: "Add the artwork." }); scrollToFirstError(); return; } onSave({ name: t.name, format: t.format, variables: t.variables }); };
   return (
     <>
       <div className="flex items-end justify-between mb-5">
@@ -433,7 +461,9 @@ export function NewTemplate({ account, formats, templates, t, setT, onCancel, on
         )}
         <div className="flex gap-2.5 mt-6">
           {t.step === 1 && <button className={btnSecondary} onClick={() => setT(x => ({ ...x, step: 0 }))}>Back</button>}
-          {t.step === 0 ? <button className={btnPrimary} onClick={next}>Next</button> : <button className={btnGreen} onClick={save}><Icon d={ICONS.check} /> Save template</button>}
+          {t.step === 0
+            ? <GatedButton missing={tplMissing} onClick={next} readyClass={btnPrimary}>Next</GatedButton>
+            : <GatedButton missing={tplMissing} onClick={save} readyClass={btnGreen}><Icon d={ICONS.check} /> Save template</GatedButton>}
           <button className={`${btnSecondary} ml-auto`} onClick={onCancel}>Cancel</button>
         </div>
       </div>

@@ -65,7 +65,24 @@ export const Field = ({ label, required, hint, error, children, className = "" }
   </div>
 );
 const inputCls = (invalid) => `font-sans bg-d-bg-2 border rounded-md text-d-fg px-3 py-2.5 text-sm w-full transition-[border-color,box-shadow] outline-none placeholder:text-d-fg-4 focus:ring-[3px] ${invalid ? "border-d-red-fg focus:ring-red/20" : "border-d-border-2 focus:border-indigo focus:ring-indigo/20"}`;
-export const Input = ({ invalid, className = "", ...p }) => <input className={`${inputCls(invalid)} ${className}`} {...p} />;
+export const Input = ({ invalid, className = "", ...p }) => (
+  <input className={`${inputCls(invalid)} [color-scheme:dark] ${p.type === "date" ? "cursor-pointer" : ""} ${className}`}
+    onClick={p.type === "date" ? (e) => { try { e.currentTarget.showPicker?.(); } catch { /* not supported */ } } : undefined}
+    {...p} />
+);
+
+// Keeps only the errors that are still true, so a field's red clears as soon as it's fixed
+export const pruneErrors = (errors, fresh) => {
+  const out = {};
+  Object.keys(errors).forEach(k => {
+    if (!fresh[k]) return;
+    if (typeof errors[k] === "object" && typeof fresh[k] === "object") {
+      const inner = pruneErrors(errors[k], fresh[k]);
+      if (Object.keys(inner).length) out[k] = inner;
+    } else out[k] = fresh[k];
+  });
+  return out;
+};
 export const Select = ({ invalid, children, ...p }) => <select className={inputCls(invalid)} {...p}>{children}</select>;
 export const Textarea = ({ invalid, className = "", ...p }) => <textarea className={`${inputCls(invalid)} ${className}`} {...p} />;
 
@@ -121,3 +138,18 @@ export const KV = ({ k, children }) => (
 export const money = (cur, n) => `${cur}${Number(n || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const fmtDate = (iso) => iso ? new Date(iso + (iso.length === 10 ? "T00:00:00" : "")).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
 export const nowStamp = () => new Date().toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+// Looks greyed out while something is missing, but stays clickable: clicking then shows the
+// errors and scrolls to the first one. The note beside it says what's still needed.
+export const scrollToFirstError = () => setTimeout(() => {
+  document.querySelector(".border-d-red-fg")?.scrollIntoView({ behavior: "smooth", block: "center" });
+}, 50);
+export const GatedButton = ({ missing = [], onClick, children, className, readyClass }) => (
+  <span className="inline-flex items-center gap-3">
+    <button onClick={onClick} aria-disabled={missing.length > 0}
+      className={missing.length > 0 ? `${btnBase} bg-d-card-2 text-d-fg-4 border-d-border-2 hover:text-d-fg-3` : (readyClass || className)}>
+      {children}
+    </button>
+    {missing.length > 0 && <span className="text-xs text-d-fg-3">Still needed: {missing.join(", ")}</span>}
+  </span>
+);

@@ -111,12 +111,12 @@ export default function CustomCampaignsPrototype() {
       audit: [...c.audit, { at, who: pp, text: `Director's reply recorded: ${outcome} by ${from}${note ? ` – "${note}"` : ""}` }] }));
     showToast(`Recorded: ${outcome} by ${from}`);
   };
-  const editDraft = (c) => {
+  const editDraft = (c, step = 0) => {
     const group = account.groups.find(g => g.name === c.groupName);
     setDraft({ ...EMPTY_DRAFT, editingId: c.id, name: c.name, format: c.format, addons: c.addons, sendDate: c.sendDate,
       artSource: c.artwork?.startsWith("Template:") ? "template" : c.variables?.length ? "designer" : "pdf",
       artwork: c.artwork, variables: c.variables || [], groupId: group?.id || null, note: c.note,
-      price: c.price, quoteRef: c.quoteRef, quoteApproved: true, step: 0 });
+      price: c.price, quoteRef: c.quoteRef, quoteApproved: true, step });
     go("new");
   };
   const startFormat = (from) => { setReturnTo(from); go("formats/new"); };
@@ -141,7 +141,7 @@ export default function CustomCampaignsPrototype() {
     const c = list.find(x => String(x.id) === parts[1]);
     page = !c
       ? <div className="text-d-fg-3">Bulk Mailer not found. <span className="underline cursor-pointer" onClick={() => go()}>Back to the account</span></div>
-      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={() => editDraft(c)} onRequestApproval={(r) => requestApproval(c.id, r)} onRecordReply={(r) => recordReply(c.id, r)} onToast={showToast} />;
+      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={(step) => editDraft(c, step)} onRequestApproval={(r) => requestApproval(c.id, r)} onRecordReply={(r) => recordReply(c.id, r)} onToast={showToast} />;
   } else if (parts[0] === "formats") {
     nav = "Format Templates";
     if (parts[1] === "new") {

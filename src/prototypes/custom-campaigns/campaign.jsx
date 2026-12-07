@@ -5,11 +5,21 @@ import {
 import { STAFF, ADDONS, DIRECTORS } from './data';
 
 // ---- Bulk Mailer page in Filament ----
+// A row with an Edit link that opens that step of the Bulk Mailer (drafts only)
+const EditRow = ({ k, step, onEdit, editable, children }) => (
+  <div className="grid grid-cols-[180px_1fr_auto] gap-4 py-2.5 border-b border-d-border last:border-b-0 text-sm items-start">
+    <span className="text-d-fg-3">{k}</span>
+    <span className="text-d-fg">{children}</span>
+    {editable ? <button onClick={() => onEdit(step)} className="bg-transparent border border-transparent text-d-fg-3 cursor-pointer text-[11px] font-medium font-sans px-1.5 py-0.5 rounded-md hover:bg-d-card-2 hover:text-d-fg hover:border-d-border-2">Edit</button> : <span />}
+  </div>
+);
+
 export function CampaignView({ campaign: c, account, onBack, onBook, onEdit, onRequestApproval, onRecordReply, onToast }) {
   const [confirm, setConfirm] = useState(false);
   const [approval, setApproval] = useState(false);
   const [recording, setRecording] = useState(false);
   const cur = account.currency;
+  const draftEdit = c.status === "Draft";
   const requests = c.approvalRequests || [];
   const replies = c.approvalReplies || [];
   const latestReply = replies[replies.length - 1];
@@ -29,7 +39,7 @@ export function CampaignView({ campaign: c, account, onBack, onBook, onEdit, onR
         </div>
         <div className="flex gap-2.5">
           <button className={btnSecondary} onClick={() => onToast(`Proof downloaded: ${c.name} – proof.pdf`)}><Icon d={ICONS.download} /> Download proof</button>
-          {c.status === "Draft" && <button className={btnSecondary} onClick={onEdit}>Edit</button>}
+          {c.status === "Draft" && <button className={btnSecondary} onClick={() => onEdit(0)}>Edit</button>}
           {c.status === "Draft" && <button className={btnSecondary} onClick={() => setApproval(true)}><Icon d={ICONS.mail} /> Send for director approval</button>}
           {c.status === "Draft" && <button className={btnGreen} onClick={() => setConfirm(true)}><Icon d={ICONS.check} /> Schedule Bulk Mailer</button>}
         </div>
@@ -45,17 +55,17 @@ export function CampaignView({ campaign: c, account, onBack, onBook, onEdit, onR
           )}
 
           <Card title="Bulk Mailer">
-            <KV k="Format"><code className="font-mono text-[13px]">{c.format}</code> <span className="text-d-fg-3">– {c.formatName}</span></KV>
-            <KV k="Add-ons">{(ADDONS[account.region] || []).filter(a => c.addons.includes(a.id)).map(a => a.name).join(", ") || "—"}</KV>
-            <KV k="Dispatch">{fmtDate(c.sendDate)}</KV>
-            <KV k="Artwork">{c.artwork}{c.variables?.length > 0 && <span className="text-d-fg-3"> · variables {c.variables.map(v => `{${v}}`).join(" ")}</span>}</KV>
-            <KV k="Recipients">{c.groupName} · {c.recipients.toLocaleString("en-GB")} ({c.invalid} invalid)</KV>
-            <KV k="Production note">{c.note || <span className="text-d-fg-4">None</span>}</KV>
+            <EditRow k="Format" step={0} onEdit={onEdit} editable={draftEdit}><code className="font-mono text-[13px]">{c.format}</code> <span className="text-d-fg-3">– {c.formatName}</span></EditRow>
+            <EditRow k="Add-ons" step={0} onEdit={onEdit} editable={draftEdit}>{(ADDONS[account.region] || []).filter(a => c.addons.includes(a.id)).map(a => a.name).join(", ") || "—"}</EditRow>
+            <EditRow k="Dispatch" step={0} onEdit={onEdit} editable={draftEdit}>{fmtDate(c.sendDate)}</EditRow>
+            <EditRow k="Artwork" step={1} onEdit={onEdit} editable={draftEdit}>{c.artwork}{c.variables?.length > 0 && <span className="text-d-fg-3"> · variables {c.variables.map(v => `{${v}}`).join(" ")}</span>}</EditRow>
+            <EditRow k="Recipients" step={2} onEdit={onEdit} editable={draftEdit}>{c.groupName} · {c.recipients.toLocaleString("en-GB")} ({c.invalid} invalid)</EditRow>
+            <EditRow k="Production note" step={3} onEdit={onEdit} editable={draftEdit}>{c.note || <span className="text-d-fg-4">None</span>}</EditRow>
           </Card>
 
           <Card title="Price and billing">
-            <KV k="Agreed price">{money(cur, c.price)}</KV>
-            <KV k="Quote">{c.quoteRef} · approved by the customer by email</KV>
+            <EditRow k="Agreed price" step={4} onEdit={onEdit} editable={draftEdit}>{money(cur, c.price)}</EditRow>
+            <EditRow k="Quote" step={4} onEdit={onEdit} editable={draftEdit}>{c.quoteRef} · approved by the customer by email</EditRow>
             <KV k="Billing">Manual invoice, raised by Sales. No card payment.</KV>
           </Card>
 
