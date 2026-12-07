@@ -5,9 +5,6 @@ export const STAFF = {
   director: { name: "Jordan Lee", role: "Director" },
 };
 
-// Placeholder until the stakeholders confirm the real threshold (RMAP-663, question 21)
-export const MARGIN_THRESHOLD = 20;
-
 export const ACCOUNTS = {
   uk: {
     id: 48213,
@@ -19,6 +16,13 @@ export const ACCOUNTS = {
       { id: 1, name: "Patients due a check-up – Jan", count: 4812, invalid: 37 },
       { id: 2, name: "Lapsed patients 2025", count: 2290, invalid: 112 },
       { id: 3, name: "New practice launch – Bristol", count: 18650, invalid: 0 },
+      { id: 4, name: "Implant enquiries 2026", count: 412, invalid: 3 },
+      { id: 5, name: "Hygienist reminders – Feb", count: 3920, invalid: 21 },
+      { id: 6, name: "Children's check-ups – spring", count: 1688, invalid: 0 },
+      { id: 7, name: "Invisalign leads – Bath", count: 266, invalid: 1 },
+      { id: 8, name: "Lapsed patients 2024", count: 3104, invalid: 240 },
+      { id: 9, name: "Referral partners", count: 58, invalid: 0 },
+      { id: 10, name: "New practice launch – Bath", count: 9420, invalid: 5 },
     ],
   },
   us: {
@@ -63,45 +67,94 @@ export const SEED_FORMATS = [
   { code: "CA-LETTER", name: "8.5x11 letter", region: "CA", type: "standard", folders: ["Default", "US print partner"], updated: "2026-05-08" },
 ];
 
-// Example JSON per format, used by "Copy from an existing format"
-const base = (o) => JSON.stringify(o, null, 2);
-export const FORMAT_JSON = {
-  "A4-LETTER": base({ name: "A4-LETTER", unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5-WINDOW", addressArea: { page: 1, x: 20, y: 45, w: 90, h: 40 }, ppi: "UK-2ND-CLASS" }),
-  "A5-POSTCARD": base({ name: "A5-POSTCARD", unit: "mm", width: 210, height: 148, pages: 2, trim: 3, bleed: 3, envelope: null, addressArea: { page: 2, x: 110, y: 60, w: 85, h: 40 }, ppi: "UK-2ND-CLASS" }),
-  "C5-PLUS": base({ name: "C5-PLUS", unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5-PLAIN", fold: "half", inserts: [{ type: "postcard", size: "A5", pages: 2 }], addressArea: { page: "envelope", x: 100, y: 60, w: 100, h: 45 }, ppi: "UK-2ND-CLASS" }),
-  "A4-LETTER-A5-INSERT": base({ name: "A4-LETTER-A5-INSERT", unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5-WINDOW", inserts: [{ type: "postcard", size: "A5", pages: 2 }], addressArea: { page: 1, x: 20, y: 45, w: 90, h: 40 }, ppi: "UK-2ND-CLASS" }),
-  "US-LETTER": base({ name: "US-LETTER", unit: "in", width: 8.5, height: 11, pages: 2, trim: 0, bleed: 0.125, envelope: "NO10-WINDOW", addressArea: { page: 1, x: 0.75, y: 2, w: 4, h: 1.125 }, ppi: "USPS-FIRST-CLASS" }),
-  "US-LETTER-6X9-INSERT": base({ name: "US-LETTER-6X9-INSERT", unit: "in", width: 8.5, height: 11, pages: 2, trim: 0, bleed: 0.125, envelope: "6X9-WINDOW", inserts: [{ type: "postcard", size: "6x9", pages: 2 }], addressArea: { page: 1, x: 0.75, y: 2, w: 4, h: 1.125 }, ppi: "USPS-FIRST-CLASS" }),
+// Settings per format, used by "Copy settings from an existing format"
+export const FORMAT_SPECS = {
+  "A4-LETTER": { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 window", fold: "Half fold", insert: "None", addressOn: "Page 1 (through the window)", x: 20, y: 45, w: 90, h: 40, ppi: "UK second class" },
+  "A5-POSTCARD": { unit: "mm", width: 210, height: 148, pages: 2, trim: 3, bleed: 3, envelope: "None", fold: "None", insert: "None", addressOn: "Back page", x: 110, y: 60, w: 85, h: 40, ppi: "UK second class" },
+  "C5-PLUS": { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 plain", fold: "Half fold", insert: "A5 postcard", addressOn: "Envelope", x: 100, y: 60, w: 100, h: 45, ppi: "UK second class" },
+  "A4-LETTER-A5-INSERT": { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 window", fold: "Half fold", insert: "A5 postcard", addressOn: "Page 1 (through the window)", x: 20, y: 45, w: 90, h: 40, ppi: "UK second class" },
+  "US-LETTER": { unit: "in", width: 8.5, height: 11, pages: 2, trim: 0, bleed: 0.125, envelope: "#10 window", fold: "Tri-fold", insert: "None", addressOn: "Page 1 (through the window)", x: 0.75, y: 2, w: 4, h: 1.125, ppi: "USPS First Class" },
+  "US-6X9-POSTCARD": { unit: "in", width: 9, height: 6, pages: 2, trim: 0.125, bleed: 0.125, envelope: "None", fold: "None", insert: "None", addressOn: "Back page", x: 5, y: 2.5, w: 3.5, h: 1.5, ppi: "USPS Marketing Mail" },
+  "US-LETTER-6X9-INSERT": { unit: "in", width: 8.5, height: 11, pages: 2, trim: 0, bleed: 0.125, envelope: "6x9 window", fold: "Half fold", insert: "6x9 postcard", addressOn: "Page 1 (through the window)", x: 0.75, y: 2, w: 4, h: 1.125, ppi: "USPS First Class" },
 };
-export const jsonFor = (code) => FORMAT_JSON[code] || base({ name: code, unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3 });
+const BLANK_SPEC = { unit: "mm", width: "", height: "", pages: 2, trim: 0, bleed: 3, envelope: "None", fold: "None", insert: "None", addressOn: "Page 1 (through the window)", x: "", y: "", w: "", h: "", ppi: "" };
+export const specFor = (code, region) => FORMAT_SPECS[code] || { ...BLANK_SPEC, unit: region === "UK" ? "mm" : "in", bleed: region === "UK" ? 3 : 0.125 };
+
+export const OPTIONS = {
+  envelope: { UK: ["None", "C5 window", "C5 plain", "C4 plain", "DL window", "C6 coloured"], US: ["None", "#10 window", "6x9 window", "9x12 flat"], CA: ["None", "#10 window", "9x12 flat"] },
+  fold: ["None", "Half fold", "Tri-fold", "Z-fold"],
+  insert: { UK: ["None", "A5 postcard", "A6 postcard", "DL leaflet"], US: ["None", "6x9 postcard", "4x6 postcard", "Reply envelope"], CA: ["None", "6x9 postcard", "4x6 postcard"] },
+  addressOn: ["Page 1 (through the window)", "Back page", "Envelope"],
+  ppi: { UK: ["UK first class", "UK second class", "UK economy"], US: ["USPS First Class", "USPS Marketing Mail", "USPS First Class flat"], CA: ["Canada Post Lettermail"] },
+};
+
+// Add-ons, picked like formats. Exactly one Postage add-on is required.
+export const ADDONS = {
+  UK: [
+    { id: "uk-1st", name: "First class", group: "Postage" },
+    { id: "uk-2nd", name: "Second class", group: "Postage" },
+    { id: "uk-eco", name: "Economy", group: "Postage" },
+    { id: "uk-350", name: "350gsm card upgrade", group: "Paper and finish" },
+    { id: "uk-rec", name: "Recycled paper", group: "Paper and finish" },
+    { id: "uk-gloss", name: "Gloss lamination", group: "Paper and finish", staffOnly: true },
+    { id: "uk-track", name: "Live mail tracking", group: "Tracking and returns" },
+    { id: "uk-returns", name: "Mail Returns", group: "Tracking and returns" },
+    { id: "uk-hand", name: "Hand-inserted pack", group: "Production", staffOnly: true },
+    { id: "uk-seal", name: "Hand-sealed envelope", group: "Production", staffOnly: true },
+  ],
+  US: [
+    { id: "us-1st", name: "First Class", group: "Postage" },
+    { id: "us-mkt", name: "Marketing Mail", group: "Postage" },
+    { id: "us-100lb", name: "100lb cover upgrade", group: "Paper and finish" },
+    { id: "us-matte", name: "Matte stock", group: "Paper and finish", staffOnly: true },
+    { id: "us-track", name: "Live mail tracking", group: "Tracking and returns" },
+    { id: "us-ncoa", name: "Address correction (NCOA)", group: "Tracking and returns" },
+    { id: "us-hand", name: "Hand-inserted pack", group: "Production", staffOnly: true },
+  ],
+};
+
+// The customer's own templates (the Templates tab, and "Use a template" for artwork)
+export const SEED_TEMPLATES = {
+  uk: [
+    { id: 5501, name: "Check-up reminder postcard", format: "A5-POSTCARD", by: null, updated: "2026-11-02", variables: ["firstname", "practice"] },
+    { id: 5502, name: "Whitening offer", format: "A6-POSTCARD", by: null, updated: "2026-10-20", variables: ["firstname"] },
+    { id: 5503, name: "Practice letter – Bristol", format: "A4-LETTER", by: null, updated: "2026-09-14", variables: ["firstname", "lastname", "appointment_date"] },
+  ],
+  us: [
+    { id: 8801, name: "Annual wellness postcard", format: "US-6X9-POSTCARD", by: null, updated: "2026-10-01", variables: ["firstname", "member_id"] },
+  ],
+};
 
 // What each demo scenario fills in, so the flow can be clicked through quickly
 export const DEMO_FILL = {
   "uk-brief": {
-    name: "Bristol launch – C5 pack", format: "C5-PLUS", postage: "Second class", sendDate: "2026-12-16",
-    artwork: "harbour-lane-bristol-launch.pdf", groupId: 3,
-    note: "A5 postcard insert (customer artwork, page 3–4 of PDF). 120gsm letter, 350gsm insert.",
-    cost: 6420, price: 8950, quoteRef: "Q-2026-1184", quoteApproved: true,
+    name: "Bristol launch – C5 pack", format: "C5-PLUS", addons: ["uk-2nd", "uk-350", "uk-hand"], sendDate: "2026-12-16",
+    artSource: "designer", artwork: "Designed in the Designer", variables: ["firstname", "practice", "appointment_date"], groupId: 3,
+    note: "A5 postcard insert (customer artwork, page 3–4). 120gsm letter, 350gsm insert.",
+    price: 8950, quoteRef: "Q-2026-1184", quoteApproved: true,
   },
   "us-new-format": {
-    name: "Wellness reminder – 9x12 flat pack", format: "US-9X12-FLAT-BROCHURE", postage: "First Class", sendDate: "2026-12-18",
-    artwork: "pinecrest-wellness-brochure.pdf", groupId: 1,
-    note: "Flat 9x12 envelope, 4-page brochure. Customer wants matte stock.",
-    cost: 14200, price: 19800, quoteRef: "Q-2026-1191", quoteApproved: true,
-  },
-  "low-margin": {
-    name: "Lapsed patients – letter + insert", format: "A4-LETTER-A5-INSERT", postage: "Second class", sendDate: "2026-12-17",
-    artwork: "harbour-lane-lapsed-patients.pdf", groupId: 2,
-    note: "A5 postcard insert, customer artwork. 100gsm letter, 300gsm insert.",
-    cost: 1960, price: 2290, quoteRef: "Q-2026-1187", quoteApproved: true,
+    name: "Wellness reminder – 9x12 flat pack", format: "US-9X12-FLAT-BROCHURE", addons: ["us-1st", "us-matte"], sendDate: "2026-12-18",
+    artSource: "pdf", artwork: "pinecrest-wellness-brochure.pdf", variables: [], groupId: 1,
+    note: "Flat 9x12 envelope, 4-page brochure. Matte stock.",
+    price: 19800, quoteRef: "Q-2026-1191", quoteApproved: true,
   },
 };
 
-// The new format the US scenario needs
+// The new format each region's demo fills in (matches the account's region)
 export const DEMO_NEW_FORMAT = {
-  code: "US-9X12-FLAT-BROCHURE",
-  name: "9x12 flat envelope – 4-page brochure",
-  region: "US",
-  copyFrom: "US-LETTER",
-  json: base({ name: "US-9X12-FLAT-BROCHURE", unit: "in", width: 8.5, height: 11, pages: 4, trim: 0.125, bleed: 0.125, envelope: "9X12-FLAT", fold: null, addressArea: { page: "envelope", x: 4.5, y: 4, w: 4, h: 1.5 }, ppi: "USPS-FIRST-CLASS-FLAT" }),
+  UK: {
+    code: "C5-PLUS-DL-INSERT",
+    name: "C5 envelope – A4 letter folded with DL leaflet insert",
+    region: "UK",
+    copyFrom: "C5-PLUS",
+    spec: { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 plain", fold: "Half fold", insert: "DL leaflet", addressOn: "Envelope", x: 100, y: 60, w: 100, h: 45, ppi: "UK second class" },
+  },
+  US: {
+    code: "US-9X12-FLAT-BROCHURE",
+    name: "9x12 flat envelope – 4-page brochure",
+    region: "US",
+    copyFrom: "US-LETTER",
+    spec: { unit: "in", width: 8.5, height: 11, pages: 4, trim: 0.125, bleed: 0.125, envelope: "9x12 flat", fold: "None", insert: "None", addressOn: "Envelope", x: 4.5, y: 4, w: 4, h: 1.5, ppi: "USPS First Class flat" },
+  },
 };

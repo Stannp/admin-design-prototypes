@@ -6,100 +6,98 @@ import TopBar from '../../shell/TopBar';
 import SideNav from '../../shell/SideNav';
 import Toast from '../../shell/Toast';
 
-import { ACCOUNTS, SEED_CAMPAIGNS, SEED_FORMATS, DEMO_FILL, STAFF, MARGIN_THRESHOLD } from './data';
-import { margin, nowStamp } from './ui';
+import { ACCOUNTS, SEED_CAMPAIGNS, SEED_FORMATS, SEED_TEMPLATES, DEMO_FILL, STAFF } from './data';
+import { nowStamp } from './ui';
 import AccountPage from './account';
-import NewCampaign, { EMPTY_DRAFT } from './wizard';
-import { CampaignView, ApprovalEmail } from './campaign';
+import NewBulkMailer, { EMPTY_DRAFT, NewTemplate, EMPTY_TEMPLATE } from './wizard';
+import { CampaignView } from './campaign';
 import { FormatList, NewFormat } from './formats';
 
 const BASE = '/custom-campaigns';
 
 const SCENARIOS = [
-  { id: "uk-brief", label: "UK C5 brief", dot: "#02B680", account: "uk",
-    note: "Pre-production sets up a brief on an existing staff-only format. Open New campaign." },
-  { id: "us-new-format", label: "US job needing a new format", dot: "#FF6900", account: "us",
+  { id: "uk-brief", label: "UK C5 brief", dot: "#02B680", account: "uk", templateFormat: "A4-LETTER-A5-INSERT",
+    note: "Set up a Bulk Mailer on a staff-only format, or a template on the Templates tab." },
+  { id: "us-new-format", label: "US job needing a new format", dot: "#FF6900", account: "us", templateFormat: "US-LETTER-6X9-INSERT",
     note: "The format doesn't exist yet. On the Details step, click \"Can't find the format?\"." },
-  { id: "low-margin", label: "Low margin – director approval", dot: "#FCB91D", account: "uk",
-    note: `The margin is under ${MARGIN_THRESHOLD}% (placeholder threshold), so a director must approve before it can be booked.` },
 ];
 
 let nextId = 704001;
+let nextTemplateId = 9901;
 
 export default function CustomCampaignsPrototype() {
   const navigate = useNavigate();
   const location = useLocation();
   const [scenario, setScenario] = useState("uk-brief");
-  const [viewer, setViewer] = useState("pp");
   const [campaigns, setCampaigns] = useState(SEED_CAMPAIGNS);
+  const [templates, setTemplates] = useState(SEED_TEMPLATES);
   const [formats, setFormats] = useState(SEED_FORMATS);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
-  const [returnToCampaign, setReturnToCampaign] = useState(false);
+  const [tplDraft, setTplDraft] = useState(EMPTY_TEMPLATE);
+  const [tab, setTab] = useState("Bulk Mailers");
+  const [returnTo, setReturnTo] = useState(null); // "new" | "template/new" when creating a format mid-flow
   const [toast, setToast] = useState(null);
 
   const sc = SCENARIOS.find(s => s.id === scenario);
   const acctKey = sc.account;
   const account = ACCOUNTS[acctKey];
   const list = campaigns[acctKey];
+  const tpls = templates[acctKey];
 
   const showToast = (m) => { setToast(m); setTimeout(() => setToast(null), 2600); };
   const go = (p = "") => navigate(BASE + (p ? "/" + p : ""));
 
   const changeScenario = (id) => {
-    setScenario(id); setViewer("pp"); setCampaigns(SEED_CAMPAIGNS); setFormats(SEED_FORMATS);
-    setDraft(EMPTY_DRAFT); setReturnToCampaign(false); go();
+    setScenario(id); setCampaigns(SEED_CAMPAIGNS); setTemplates(SEED_TEMPLATES); setFormats(SEED_FORMATS);
+    setDraft(EMPTY_DRAFT); setTplDraft(EMPTY_TEMPLATE); setTab("Bulk Mailers"); setReturnTo(null); go();
   };
 
   const updateCampaign = (id, fn) => setCampaigns(all => ({ ...all, [acctKey]: all[acctKey].map(c => c.id === id ? fn(c) : c) }));
-  const audit = (c, who, text) => [...c.audit, { at: nowStamp(), who, text }];
+  const pp = STAFF.pp.name;
+  const scheduledText = "Scheduled. Now shows in the customer's account. Sales notified to raise the invoice.";
 
-  // Wizard finished: draft, request approval, or book
+  // Wizard finished: save as draft or schedule. Also used when editing a draft.
   const submit = (action) => {
     const fmt = formats.find(f => f.code === draft.format);
     const group = account.groups.find(g => g.id === draft.groupId);
-    const id = nextId++;
-    const pp = `${STAFF.pp.name}`;
-    let c = {
-      id, name: draft.name || "Untitled campaign", format: draft.format || "—", formatName: fmt?.name || "—",
-      postage: draft.postage, sendDate: draft.sendDate, artwork: draft.artwork, groupName: group?.name || "—",
-      recipients: group?.count || 0, invalid: group?.invalid || 0, note: draft.note,
-      cost: Number(draft.cost) || 0, price: Number(draft.price) || 0, quoteRef: draft.quoteRef,
-      by: pp, createdBy: pp, status: "Draft", audit: [{ at: nowStamp(), who: pp, text: "Campaign set up in the admin tool" }],
+    const fields = {
+      name: draft.name || "Untitled Bulk Mailer", format: draft.format || "—", formatName: fmt?.name || "—",
+      addons: draft.addons, sendDate: draft.sendDate, artwork: draft.artwork, variables: draft.variables,
+      groupName: group?.name || "—", recipients: group?.count || 0, invalid: group?.invalid || 0, note: draft.note,
+      price: Number(draft.price) || 0, quoteRef: draft.quoteRef,
     };
-    if (action === "request") {
-      c = { ...c, status: "Awaiting director approval", requestedAt: nowStamp(),
-        audit: [...c.audit, { at: nowStamp(), who: pp, text: `Director approval requested (margin ${margin(c.cost, c.price).toFixed(1)}%). Directors emailed.` }] };
+    let id = draft.editingId;
+    if (id) {
+      updateCampaign(id, c => {
+        let audit = [...c.audit, { at: nowStamp(), who: pp, text: "Draft edited" }];
+        if (action === "schedule") audit = [...audit, { at: nowStamp(), who: pp, text: scheduledText }];
+        return { ...c, ...fields, status: action === "schedule" ? "Scheduled" : "Draft", audit };
+      });
+    } else {
+      id = nextId++;
+      const audit = [{ at: nowStamp(), who: pp, text: "Set up in the admin tool" }];
+      if (action === "schedule") audit.push({ at: nowStamp(), who: pp, text: scheduledText });
+      const c = { id, ...fields, by: pp, createdBy: pp, status: action === "schedule" ? "Scheduled" : "Draft", audit };
+      setCampaigns(all => ({ ...all, [acctKey]: [c, ...all[acctKey]] }));
     }
-    if (action === "book") {
-      c = { ...c, status: "Scheduled",
-        audit: [...c.audit, { at: nowStamp(), who: pp, text: "Booked. Shows in the customer's account. Sales notified to raise the invoice." }] };
-    }
-    setCampaigns(all => ({ ...all, [acctKey]: [c, ...all[acctKey]] }));
     setDraft(EMPTY_DRAFT);
-    showToast(action === "request" ? "Approval requested. The directors have been emailed." : action === "book" ? "Campaign booked" : "Saved as draft");
+    showToast(action === "schedule" ? "Bulk Mailer scheduled" : draft.editingId ? "Changes saved" : "Saved as draft. It's hidden from the customer.");
     go(`campaign/${id}`);
   };
 
-  const approve = (id) => {
-    updateCampaign(id, c => ({ ...c, status: "Approved – ready to book", approvedBy: STAFF.director.name, approvedAt: nowStamp(), audit: audit(c, STAFF.director.name, "Approved by a director") }));
-    showToast("Approved. Pre-production has been told they can book it.");
+  const schedule = (id) => {
+    updateCampaign(id, c => ({ ...c, status: "Scheduled", audit: [...c.audit, { at: nowStamp(), who: pp, text: scheduledText }] }));
+    showToast("Bulk Mailer scheduled");
   };
-  const reject = (id, reason) => {
-    updateCampaign(id, c => ({ ...c, status: "Rejected – change needed", rejectedBy: STAFF.director.name, rejection: reason, audit: audit(c, STAFF.director.name, `Rejected: "${reason}"`) }));
-    showToast("Rejected. Pre-production has been told why.");
+  const editDraft = (c) => {
+    const group = account.groups.find(g => g.name === c.groupName);
+    setDraft({ ...EMPTY_DRAFT, editingId: c.id, name: c.name, format: c.format, addons: c.addons, sendDate: c.sendDate,
+      artSource: c.artwork?.startsWith("Template:") ? "template" : c.variables?.length ? "designer" : "pdf",
+      artwork: c.artwork, variables: c.variables || [], groupId: group?.id || null, note: c.note,
+      price: c.price, quoteRef: c.quoteRef, quoteApproved: true, step: 0 });
+    go("new");
   };
-  const book = (id) => {
-    updateCampaign(id, c => ({ ...c, status: "Scheduled", audit: audit(c, STAFF.pp.name, "Booked. Shows in the customer's account. Sales notified to raise the invoice.") }));
-    showToast("Campaign booked");
-  };
-  const resubmit = (id, price) => {
-    updateCampaign(id, c => {
-      const m = margin(c.cost, price);
-      if (m >= MARGIN_THRESHOLD) return { ...c, price, status: "Draft", audit: audit(c, STAFF.pp.name, `Price changed to ${price}. Margin ${m.toFixed(1)}% no longer needs approval.`) };
-      return { ...c, price, status: "Awaiting director approval", requestedAt: nowStamp(), audit: audit(c, STAFF.pp.name, `Price changed and director approval requested again (margin ${m.toFixed(1)}%).`) };
-    });
-    showToast("Saved");
-  };
+  const startFormat = (from) => { setReturnTo(from); go("formats/new"); };
 
   // Routing inside the prototype
   const sub = location.pathname.replace(BASE, "").replace(/^\//, "");
@@ -107,54 +105,50 @@ export default function CustomCampaignsPrototype() {
   let page, nav = "Accounts";
 
   if (parts[0] === "new") {
-    page = <NewCampaign account={account} formats={formats} draft={draft} setDraft={setDraft} demo={DEMO_FILL[scenario]}
-      onCancel={() => { setDraft(EMPTY_DRAFT); go(); }}
-      onCreateFormat={() => { setReturnToCampaign(true); go("formats/new"); }}
-      onSubmit={submit} onToast={showToast} />;
+    page = <NewBulkMailer account={account} formats={formats} templates={tpls} draft={draft} setDraft={setDraft} demo={DEMO_FILL[scenario]}
+      onCancel={() => { setDraft(EMPTY_DRAFT); go(); }} onCreateFormat={() => startFormat("new")} onSubmit={submit} onToast={showToast} />;
+  } else if (parts[0] === "template" && parts[1] === "new") {
+    page = <NewTemplate account={account} formats={formats} templates={tpls} t={tplDraft} setT={setTplDraft} demoFormat={sc.templateFormat}
+      onCancel={() => { setTplDraft(EMPTY_TEMPLATE); setTab("Templates"); go(); }}
+      onCreateFormat={() => startFormat("template/new")}
+      onSave={(t) => {
+        setTemplates(all => ({ ...all, [acctKey]: [{ id: nextTemplateId++, ...t, by: pp, updated: new Date().toISOString().slice(0, 10) }, ...all[acctKey]] }));
+        setTplDraft(EMPTY_TEMPLATE); setTab("Templates"); showToast("Template saved. The customer can now use it."); go();
+      }} />;
   } else if (parts[0] === "campaign" && parts[1]) {
     const c = list.find(x => String(x.id) === parts[1]);
-    if (!c) page = <div className="text-d-fg-3">Campaign not found. <span className="underline cursor-pointer" onClick={() => go()}>Back to the account</span></div>;
-    else if (parts[2] === "email") {
-      page = <ApprovalEmail campaign={c} account={account} onBack={() => go(`campaign/${c.id}`)} onOpen={() => { setViewer("director"); go(`campaign/${c.id}`); }} />;
-    } else {
-      page = <CampaignView campaign={c} account={account} viewer={viewer} onBack={() => go()}
-        onApprove={() => approve(c.id)} onReject={(r) => reject(c.id, r)} onBook={() => book(c.id)}
-        onResubmit={(p) => resubmit(c.id, p)} onOpenEmail={() => go(`campaign/${c.id}/email`)} onToast={showToast} />;
-    }
+    page = !c
+      ? <div className="text-d-fg-3">Bulk Mailer not found. <span className="underline cursor-pointer" onClick={() => go()}>Back to the account</span></div>
+      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={() => editDraft(c)} onToast={showToast} />;
   } else if (parts[0] === "formats") {
     nav = "Format Templates";
     if (parts[1] === "new") {
-      page = <NewFormat formats={formats} defaultRegion={account.region} returnToCampaign={returnToCampaign} onToast={showToast}
-        onCancel={() => { if (returnToCampaign) { setReturnToCampaign(false); go("new"); } else go("formats"); }}
+      page = <NewFormat formats={formats} defaultRegion={account.region} returnToCampaign={!!returnTo} onToast={showToast}
+        onCancel={() => { const r = returnTo; setReturnTo(null); go(r || "formats"); }}
         onPublished={(f) => {
           setFormats(all => [f, ...all]);
-          showToast(`${f.code} published to ${f.folders[1]}`);
-          if (returnToCampaign) { setReturnToCampaign(false); setDraft(d => ({ ...d, format: f.code })); go("new"); }
-          else go("formats");
+          showToast(`${f.code} sent to ${f.folders[1]} for production`);
+          if (returnTo === "new") setDraft(d => ({ ...d, format: f.code }));
+          if (returnTo === "template/new") setTplDraft(t => ({ ...t, format: f.code }));
+          const r = returnTo; setReturnTo(null); go(r || "formats");
         }} />;
     } else {
-      page = <FormatList formats={formats} onCreate={() => go("formats/new")} />;
+      page = <FormatList formats={formats} onCreate={() => startFormat(null)} />;
     }
   } else {
-    page = <AccountPage account={account} campaigns={list} viewer={viewer} onNew={() => { setDraft(EMPTY_DRAFT); go("new"); }} onOpen={(id) => go(`campaign/${id}`)} />;
+    page = <AccountPage account={account} campaigns={list} templates={tpls} tab={tab} setTab={setTab}
+      onNew={() => { setDraft(EMPTY_DRAFT); go("new"); }} onOpen={(id) => go(`campaign/${id}`)}
+      onNewTemplate={() => { setTplDraft(EMPTY_TEMPLATE); go("template/new"); }} />;
   }
 
   return (
     <div className="font-sans text-d-fg bg-d-bg antialiased min-h-screen">
-      <ScenarioBar scenarios={SCENARIOS} scenario={scenario} onChange={changeScenario}>
-        <span className="ml-3 font-medium text-xs text-white/60">Viewing as</span>
-        {[["pp", "Pre-production"], ["director", "Director"]].map(([id, l]) => (
-          <button key={id} onClick={() => setViewer(id)}
-            className={"px-3 py-1 rounded-full border-[1.5px] font-sans font-semibold text-xs cursor-pointer " + (viewer === id ? "bg-white/18 border-white/70 text-white" : "bg-transparent border-white/25 text-white/80 hover:text-white")}>
-            {l}
-          </button>
-        ))}
-      </ScenarioBar>
+      <ScenarioBar scenarios={SCENARIOS} scenario={scenario} onChange={changeScenario} />
       <div className="grid grid-cols-[264px_1fr] min-h-full bg-d-bg">
         <TopBar />
         <SideNav active={nav} onNavigate={(label) => {
-          if (label === "Format Templates") { setReturnToCampaign(false); go("formats"); }
-          else if (label === "Accounts" || label === "Campaigns") go();
+          if (label === "Format Templates") { setReturnTo(null); go("formats"); }
+          else if (label === "Accounts" || label === "Bulk Mailers") go();
         }} />
         <main className="px-8 pt-6 pb-10 min-w-0">{page}</main>
       </div>
@@ -165,8 +159,8 @@ export default function CustomCampaignsPrototype() {
 
 CustomCampaignsPrototype.meta = {
   id: 'custom-campaigns',
-  label: 'Custom campaigns & formats',
-  description: 'Pre-production sets up briefs and custom jobs on a customer account in Filament, on any format, with manual invoicing and director approval for low margins. Includes creating new formats. RMAP-663.',
+  label: 'Custom Bulk Mailers, templates & formats',
+  description: 'Pre-production sets up Bulk Mailers and templates on a customer account in Filament, on any format and with any add-on, billed by manual invoice. Includes creating new formats with a form. RMAP-663.',
   path: BASE,
   status: 'wip',
 };

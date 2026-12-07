@@ -67,7 +67,7 @@ const SideNav = ({ active: current = "Accounts", onNavigate }) => {
         <Item icon="trash" label="Account Deletions"/>
       </Group>
       <Group title="Production">
-        <Item icon="stamp" label="Campaigns"/>
+        <Item icon="stamp" label="Bulk Mailers"/>
         <Item icon="file" label="Format Templates"/>
       </Group>
       <Group title="Pricing">

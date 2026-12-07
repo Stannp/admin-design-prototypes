@@ -41,8 +41,8 @@ export const Pill = ({ tone = "neutral", children }) => (
 );
 
 export const STATUS_TONE = {
-  "Draft": "neutral", "Awaiting director approval": "yellow", "Approved – ready to book": "indigo",
-  "Rejected – change needed": "red", "Scheduled": "green", "Complete": "neutral",
+  "Draft": "neutral",
+  "Scheduled": "green", "Complete": "neutral",
 };
 
 export const Card = ({ title, action, children, className = "" }) => (
@@ -119,6 +119,5 @@ export const KV = ({ k, children }) => (
 );
 
 export const money = (cur, n) => `${cur}${Number(n || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-export const margin = (cost, price) => (price > 0 ? ((price - cost) / price) * 100 : 0);
 export const fmtDate = (iso) => iso ? new Date(iso + (iso.length === 10 ? "T00:00:00" : "")).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
 export const nowStamp = () => new Date().toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
