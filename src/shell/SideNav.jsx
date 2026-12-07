@@ -30,9 +30,10 @@ const SideIcon = ({ name }) => {
   );
 };
 
-const SideNav = ({ active: current = "Accounts" }) => {
+// `onNavigate` is optional: prototypes that need clickable nav items get the clicked label.
+const SideNav = ({ active: current = "Accounts", onNavigate }) => {
   const Item = ({ icon, label, active = label === current }) => (
-    <div className={"flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer transition-colors" + (active ? " bg-d-card text-d-fg" : " text-d-fg-2 hover:bg-d-card hover:text-d-fg")}>
+    <div onClick={() => onNavigate?.(label)} className={"flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer transition-colors" + (active ? " bg-d-card text-d-fg" : " text-d-fg-2 hover:bg-d-card hover:text-d-fg")}>
       <span className={"inline-flex" + (active ? " text-yellow" : " text-d-fg-3")}><SideIcon name={icon}/></span>
       <span>{label}</span>
     </div>
@@ -64,6 +65,10 @@ const SideNav = ({ active: current = "Accounts" }) => {
         <Item icon="ticket" label="Tickets"/>
         <Item icon="flag" label="Milestones"/>
         <Item icon="trash" label="Account Deletions"/>
+      </Group>
+      <Group title="Production">
+        <Item icon="stamp" label="Campaigns"/>
+        <Item icon="file" label="Format Templates"/>
       </Group>
       <Group title="Pricing">
         <Item icon="money" label="Pricing"/>

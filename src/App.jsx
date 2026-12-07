@@ -5,8 +5,9 @@ import ViewAccountPrototype from './prototypes/view-account';
 import AccountDeletionsPrototype from './prototypes/account-deletions';
 import SignalsFeedPrototype from './prototypes/signals-feed';
 import OAuthAppsPrototype from './prototypes/oauth-apps';
+import CustomCampaignsPrototype from './prototypes/custom-campaigns';
 
-const prototypes = [ViewAccountPrototype, AccountDeletionsPrototype, SignalsFeedPrototype, OAuthAppsPrototype];
+const prototypes = [ViewAccountPrototype, AccountDeletionsPrototype, SignalsFeedPrototype, OAuthAppsPrototype, CustomCampaignsPrototype];
 
 const STATUS_STYLES = {
   idea:     { label: "Idea",             desc: "Being explored",       bg: "rgba(252,185,29,0.15)", fg: "#8A6300", dot: "#FCB91D" },
@@ -88,6 +89,7 @@ export default function App() {
       <Route path="/account-deletions/*" element={<AccountDeletionsPrototype />} />
       <Route path="/signals-feed/*" element={<SignalsFeedPrototype />} />
       <Route path="/oauth-apps/*" element={<OAuthAppsPrototype />} />
+      <Route path="/custom-campaigns/*" element={<CustomCampaignsPrototype />} />
       <Route path="*" element={<PrototypePicker />} />
     </Routes>
   );
