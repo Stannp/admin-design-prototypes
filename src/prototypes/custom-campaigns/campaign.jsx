@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Icon, ICONS, btnSecondary, btnGreen, btnPrimary, Pill, STATUS_TONE, Card, Notice, Breadcrumb, KV, Modal, Field, Select, Textarea, Input, btnDanger, money, fmtDate,
 } from './ui';
-import { STAFF, ADDONS } from './data';
+import { STAFF, ADDONS, postageName } from './data';
 
 // ---- Bulk Mailer page in Filament ----
 // A row with an Edit link that opens that step of the Bulk Mailer (drafts only)
@@ -48,7 +48,8 @@ export function CampaignView({ campaign: c, account, onBack, onBook, onEdit, onT
 
           <Card title="Bulk Mailer">
             <EditRow k="Format" step={0} onEdit={onEdit} editable={draftEdit}><code className="font-mono text-[13px]">{c.format}</code> <span className="text-d-fg-3">– {c.formatName}</span></EditRow>
-            <EditRow k="Add-ons" step={0} onEdit={onEdit} editable={draftEdit}>{(ADDONS[account.region] || []).filter(a => c.addons.includes(a.id)).map(a => a.name).join(", ") || "—"}</EditRow>
+            <EditRow k="Postage" step={0} onEdit={onEdit} editable={draftEdit}>{postageName(account.region, c.addons)}</EditRow>
+            <EditRow k="Add-ons" step={0} onEdit={onEdit} editable={draftEdit}>{(ADDONS[account.region] || []).filter(a => a.group !== "Postage" && c.addons.includes(a.id)).map(a => a.name).join(", ") || "—"}</EditRow>
             <EditRow k="Dispatch" step={0} onEdit={onEdit} editable={draftEdit}>{fmtDate(c.sendDate)}</EditRow>
             <EditRow k="Artwork" step={1} onEdit={onEdit} editable={draftEdit}>{c.artwork}{c.variables?.length > 0 && <span className="text-d-fg-3"> · variables {c.variables.map(v => `{${v}}`).join(" ")}</span>}</EditRow>
             <EditRow k="Recipients" step={2} onEdit={onEdit} editable={draftEdit}>{c.groupName} · {c.recipients.toLocaleString("en-GB")} ({c.invalid} invalid)</EditRow>

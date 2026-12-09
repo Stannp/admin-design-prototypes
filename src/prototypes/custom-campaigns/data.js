@@ -95,28 +95,23 @@ export const OPTIONS = {
   ppi: { UK: ["UK first class", "UK second class", "UK economy"], US: ["USPS First Class", "USPS Marketing Mail", "USPS First Class flat"], CA: ["Canada Post Lettermail"] },
 };
 
-// Add-ons, picked like formats. Exactly one Postage add-on is required.
+// Add-ons, picked like formats. First class is optional: without it, the Bulk Mailer goes at the region's standard class (Tom H, 9 Dec).
+export const STANDARD_CLASS = { UK: "Second class", US: "Marketing Mail", CA: "Lettermail" };
+export const FIRST_CLASS_IDS = ["uk-1st", "us-1st"];
+export const postageName = (region, addons = []) => addons.some(id => FIRST_CLASS_IDS.includes(id)) ? "First class" : `Standard class (${STANDARD_CLASS[region] || "standard"})`;
 export const ADDONS = {
+  // A few real add-on codes from Pricing. The real picker lists every add-on in Pricing for the
+  // region and format, plus any set up just for this account (account-only add-ons).
   UK: [
-    { id: "uk-1st", name: "First class", group: "Postage" },
-    { id: "uk-2nd", name: "Second class", group: "Postage" },
-    { id: "uk-eco", name: "Economy", group: "Postage" },
-    { id: "uk-350", name: "350gsm card upgrade", group: "Paper and finish" },
-    { id: "uk-rec", name: "Recycled paper", group: "Paper and finish" },
-    { id: "uk-gloss", name: "Gloss lamination", group: "Paper and finish", staffOnly: true },
-    { id: "uk-track", name: "Live mail tracking", group: "Tracking and returns" },
-    { id: "uk-returns", name: "Mail Returns", group: "Tracking and returns" },
-    { id: "uk-hand", name: "Hand-inserted pack", group: "Production", staffOnly: true },
-    { id: "uk-seal", name: "Hand-sealed envelope", group: "Production", staffOnly: true },
+    { id: "uk-1st", code: "FIRST_CLASS", name: "First class", group: "Postage" },
+    { id: "uk-conf", code: "CONFIDENTIAL", name: "Confidential", group: "Handling" },
+    { id: "uk-returns", code: "RETURNS_MGMT", name: "Returns management", group: "Tracking and returns", accountOnly: true },
+    { id: "uk-acct", code: "ACCOUNT_ADDON", name: "Example account-only add-on", group: "Account only", accountOnly: true },
   ],
   US: [
-    { id: "us-1st", name: "First Class", group: "Postage" },
-    { id: "us-mkt", name: "Marketing Mail", group: "Postage" },
-    { id: "us-100lb", name: "100lb cover upgrade", group: "Paper and finish" },
-    { id: "us-matte", name: "Matte stock", group: "Paper and finish", staffOnly: true },
-    { id: "us-track", name: "Live mail tracking", group: "Tracking and returns" },
-    { id: "us-ncoa", name: "Address correction (NCOA)", group: "Tracking and returns" },
-    { id: "us-hand", name: "Hand-inserted pack", group: "Production", staffOnly: true },
+    { id: "us-1st", code: "FIRST_CLASS", name: "First Class", group: "Postage" },
+    { id: "us-conf", code: "CONFIDENTIAL", name: "Confidential", group: "Handling" },
+    { id: "us-acct", code: "ACCOUNT_ADDON", name: "Example account-only add-on", group: "Account only", accountOnly: true },
   ],
 };
 
@@ -135,14 +130,14 @@ export const SEED_TEMPLATES = {
 // What each demo scenario fills in, so the flow can be clicked through quickly
 export const DEMO_FILL = {
   "uk-brief": {
-    name: "Bristol launch – C5 pack", format: "C5-PLUS", addons: ["uk-2nd", "uk-350", "uk-hand"], sendDate: "2026-12-16",
+    name: "Bristol launch – C5 pack", format: "C5-PLUS", addons: ["uk-conf"], sendDate: "2026-12-16",
     artSource: "designer", artwork: "Designed in the Designer", variables: ["firstname", "practice", "appointment_date"], groupId: 3,
     note: "A5 postcard insert (customer artwork, page 3–4). 120gsm letter, 350gsm insert.",
     price: 8950, quoteRef: "Q-2026-1184", quoteFile: "Q-2026-1184 Harbour Lane Dental.xlsx", quoteApproved: true,
     lowMargin: true, directorBy: "Priya Shah", directorDate: "2026-12-04",
   },
   "us-new-format": {
-    name: "Wellness reminder – 9x12 flat pack", format: "US-9X12-FLAT-BROCHURE", addons: ["us-1st", "us-matte"], sendDate: "2026-12-18",
+    name: "Wellness reminder – 9x12 flat pack", format: "US-9X12-FLAT-BROCHURE", addons: ["us-1st"], sendDate: "2026-12-18",
     artSource: "pdf", artwork: "pinecrest-wellness-brochure.pdf", variables: [], groupId: 1,
     note: "Flat 9x12 envelope, 4-page brochure. Matte stock.",
     price: 19800, quoteRef: "Q-2026-1191", quoteFile: "Q-2026-1191 Pinecrest Health.xlsx", quoteApproved: true,

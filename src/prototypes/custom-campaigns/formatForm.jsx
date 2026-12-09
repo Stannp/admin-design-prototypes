@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import {
   Icon, ICONS, btnPrimary, btnSecondary, btnGreen, btnDemo, Card, Field, Input, Select, Textarea, Notice, Breadcrumb, pruneErrors, GatedButton, scrollToFirstError,
 } from './ui';
-import { OPTIONS, ADDONS } from './data';
-import { PAGE_OPTIONS, ADDRESS_FORMATS, FONTS, ENVELOPE_SIZE, fullSpecFor, DEMO_FULL } from './formatSpec';
+import { OPTIONS, STANDARD_CLASS } from './data';
+import { PAGE_OPTIONS, ADDRESS_FIELDS, SAMPLE_RECIPIENT, COUNTRIES, presetsFor, renderAddress, FONTS, ENVELOPE_SIZE, fullSpecFor, DEMO_FULL } from './formatSpec';
 
 const SUPPLIER_FOLDER = { UK: "UK mailing house", US: "US print partner", CA: "US print partner" };
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -60,6 +60,42 @@ const ListEditor = ({ items, onChange, addLabel, blank, render, empty }) => (
     <button className={`${btnSecondary} w-fit`} onClick={() => onChange([...items, clone(blank)])}><Icon d={ICONS.plus} /> {addLabel}</button>
   </div>
 );
+
+// Address format: one of V1's presets, or Custom to edit the template line by line (Tom H, 9 Dec)
+const AddressFormat = ({ value, onChange, country }) => {
+  const list = presetsFor(country);
+  const isPreset = list.some(p => p.tpl === value);
+  const [custom, setCustom] = useState(!isPreset);
+  const family = list === presetsFor("United States") ? "US" : "GB";
+  const sample = family === "US" ? SAMPLE_RECIPIENT.US : country === "Ireland" ? SAMPLE_RECIPIENT.IE : SAMPLE_RECIPIENT.GB;
+  const insert = (field) => onChange(value.endsWith("\n") || value === "" ? value + `{${field}}` : value + ` {${field}}`);
+  return (
+    <div className="grid grid-cols-[1fr_220px] gap-4 items-start">
+      <div className="flex flex-col gap-2.5">
+        <Select value={custom ? "__custom" : value} onChange={e => {
+          if (e.target.value === "__custom") setCustom(true);
+          else { setCustom(false); onChange(e.target.value); }
+        }}>
+          {list.map(p => <option key={p.label} value={p.tpl}>{p.label}</option>)}
+          <option value="__custom">Custom…</option>
+        </Select>
+        {custom && (<>
+          <Textarea rows={8} value={value} onChange={e => onChange(e.target.value)} className="font-mono text-[13px]" />
+          <div className="flex flex-wrap gap-1.5">
+            {ADDRESS_FIELDS[family].map(k => (
+              <button key={k} onClick={() => insert(k)} className="bg-d-card-2 border border-d-border-2 rounded-md px-2 py-0.5 text-[11px] font-mono text-d-fg-2 cursor-pointer hover:text-d-fg">{`{${k}}`}</button>
+            ))}
+          </div>
+          <div className="text-xs text-d-fg-3">One line per row. Click a field to add it to the last line. Write <code className="font-mono">{"{UC:city}"}</code> to print a field in capitals. Empty lines are left out.</div>
+        </>)}
+      </div>
+      <div className="bg-white text-[#1A1A1A] rounded-md border border-d-border-2 px-3 py-2.5 text-[12px] leading-snug min-h-[96px]">
+        <div className="text-[10px] uppercase tracking-wide text-[#8A8A8A] mb-1">Preview</div>
+        {renderAddress(value, sample).map((l, i) => <div key={i}>{l}</div>)}
+      </div>
+    </div>
+  );
+};
 
 // ---- Preview: one page at a time, plus the layup sheet ----
 const PagePreview = ({ spec, page }) => {
@@ -129,7 +165,7 @@ export function NewFormat({ formats, defaultRegion, returnToCampaign, onCancel, 
   const sp = f.spec, unit = sp.unit, pages = PAGE_OPTIONS(sp.maxPages);
   const setSpec = (patch) => setF(x => ({ ...x, spec: { ...x.spec, ...patch } }));
   const regionKey = f.region === "UK" ? "GB" : f.region;
-  const postage = (ADDONS[f.region] || []).filter(a => a.group === "Postage").map(a => a.name);
+  const standardName = STANDARD_CLASS[f.region] || "standard";
 
   const load = (spec) => { setF(x => ({ ...x, spec })); setPreviewPage(spec.address.page || "Page 1"); };
   const copyFrom = (code) => { setF(x => ({ ...x, copyFrom: code })); if (code) load(fullSpecFor(code, f.region)); };
@@ -227,7 +263,7 @@ export function NewFormat({ formats, defaultRegion, returnToCampaign, onCancel, 
           ) : (
             <>
               <Section id="basics" title="1. Size and pages" open={open} setOpen={setOpen} tone={errors.width || errors.pages ? "warn" : null}
-                summary={`${dim(sp.width)} × ${dim(sp.height)} ${unit} · bleed ${dim(sp.bleed)} · ${sp.minPages}–${sp.maxPages} pages${sp.envelope !== "None" ? ` · ${sp.envelope}` : ""}${sp.forceClass ? ` · always ${sp.forceClass}` : ""}`}>
+                summary={`${dim(sp.width)} × ${dim(sp.height)} ${unit} · bleed ${dim(sp.bleed)} · ${sp.minPages}–${sp.maxPages} pages${sp.envelope !== "None" ? ` · ${sp.envelope}` : ""}${sp.forceClass ? ` · always ${sp.forceClass === "first" ? "first class" : "standard class"}` : ""}`}>
                 <div className="grid grid-cols-4 gap-4 mt-4">
                   <Field label="Units"><Select value={unit} onChange={e => setSpec({ unit: e.target.value })}><option value="mm">Millimetres</option><option value="in">Inches</option></Select></Field>
                   <Field label="Width" required error={errors.width}><Num value={sp.width} onChange={v => setSpec({ width: v })} suffix={unit} invalid={!!errors.width} /></Field>
@@ -237,8 +273,12 @@ export function NewFormat({ formats, defaultRegion, returnToCampaign, onCancel, 
                   <Field label="Maximum pages"><Num value={sp.maxPages} onChange={v => setSpec({ maxPages: v })} invalid={!!errors.pages} /></Field>
                   <Field label="Envelope"><Select value={sp.envelope} onChange={e => setSpec({ envelope: e.target.value })}>{OPTIONS.envelope[f.region].map(o => <option key={o}>{o}</option>)}</Select></Field>
                   <Field label="Insert"><Select value={sp.insert} onChange={e => setSpec({ insert: e.target.value })}>{OPTIONS.insert[f.region].map(o => <option key={o}>{o}</option>)}</Select></Field>
-                  <Field label="Always send as" className="col-span-2" hint="Forces one postage class, whatever the customer picks.">
-                    <Select value={sp.forceClass} onChange={e => setSpec({ forceClass: e.target.value })}><option value="">Customer chooses</option>{postage.map(p => <option key={p}>{p}</option>)}</Select>
+                  <Field label="Postage class" className="col-span-2" hint="By default the customer can add First class; without it, it goes at standard class.">
+                    <Select value={sp.forceClass} onChange={e => setSpec({ forceClass: e.target.value })}>
+                      <option value="">Customer chooses</option>
+                      <option value="first">Always first class</option>
+                      <option value="standard">Always standard class ({standardName})</option>
+                    </Select>
                   </Field>
                 </div>
               </Section>
@@ -247,16 +287,25 @@ export function NewFormat({ formats, defaultRegion, returnToCampaign, onCancel, 
                 summary={`${sp.address.page} · ${dim(sp.address.x)}, ${dim(sp.address.y)} · ${dim(sp.address.w)} × ${dim(sp.address.h)} ${unit}`}>
                 <div className="flex flex-col gap-4 mt-4">
                   <Box v={sp.address} set={(v) => setSpec({ address: v })} unit={unit} pages={pages} errors={errors.address} />
-                  <div className="grid grid-cols-2 gap-4">
-                    <Field label="Default address format" hint="Used when the recipient is in this format's region.">
-                      <Select value={sp.address.defaultFormat} onChange={e => setSpec({ address: { ...sp.address, defaultFormat: e.target.value } })}>{ADDRESS_FORMATS[regionKey].map(o => <option key={o}>{o}</option>)}</Select>
-                    </Field>
-                    <div />
-                    {["GB", "US", "CA"].map(k => (
-                      <Field key={k} label={`For ${k} addresses`}>
-                        <Select value={sp.address.formats[k]} onChange={e => setSpec({ address: { ...sp.address, formats: { ...sp.address.formats, [k]: e.target.value } } })}>{ADDRESS_FORMATS[k].map(o => <option key={o}>{o}</option>)}</Select>
-                      </Field>
-                    ))}
+                  <Field label="Address format" hint="Used for every recipient, unless a country below has its own format.">
+                    <AddressFormat key={`default-${f.region}`} value={sp.address.format} country={regionKey} onChange={(format) => setSpec({ address: { ...sp.address, format } })} />
+                  </Field>
+                  <div>
+                    <div className="text-sm font-medium text-d-fg mb-1">Country-specific formats</div>
+                    <div className="text-xs text-d-fg-3 mb-3">Only add one if a country needs a different layout, for example Irish addresses.</div>
+                    <ListEditor items={sp.address.countryFormats} onChange={(countryFormats) => setSpec({ address: { ...sp.address, countryFormats } })}
+                      addLabel="Add a format for a specific country" empty="None. Every recipient gets the format above."
+                      blank={(() => { const c = COUNTRIES.find(x => !sp.address.countryFormats.some(y => y.country === x)) || "Ireland"; return { country: c, format: presetsFor(c)[0].tpl }; })()}
+                      render={(it, set, i) => (
+                        <div className="flex flex-col gap-3">
+                          <Field label="Country">
+                            <Select value={it.country} onChange={e => set({ country: e.target.value, format: presetsFor(e.target.value)[0].tpl })}>
+                              {COUNTRIES.filter(c => c === it.country || !sp.address.countryFormats.some(x => x.country === c)).map(c => <option key={c}>{c}</option>)}
+                            </Select>
+                          </Field>
+                          <AddressFormat key={`${i}-${it.country}`} value={it.format} country={it.country} onChange={(format) => set({ ...it, format })} />
+                        </div>
+                      )} />
                   </div>
                 </div>
               </Section>

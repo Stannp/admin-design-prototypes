@@ -3,11 +3,42 @@
 
 export const PAGE_OPTIONS = (maxPages) => [...Array.from({ length: Math.max(1, Number(maxPages) || 1) }, (_, i) => `Page ${i + 1}`), "Envelope"];
 
-export const ADDRESS_FORMATS = {
-  GB: ["Name, Company, Address lines, Town, Postcode", "Name, Address lines, Town, County, Postcode"],
-  US: ["Name, Company, Street, City State ZIP", "Name, Street, City State ZIP+4"],
-  CA: ["Name, Company, Street, City Province Postal code", "Name, Street, City Province Postal code (French)"],
+// Address formats are templates of recipient fields, one line per row, as in V1.
+// The presets are V1's list (bulkmailer mailpiece.js), with readable labels. {UC:field} prints a field in capitals.
+const ukAddr = "{address1}\n{address2} {address3}\n{city}\n{postcode}";
+const usAddr = "{address1} {address2}\n{city} {state} {zipcode}";
+const presets = (addr, withCounty) => [
+  { label: "Name, job title, company, address", tpl: `{full_name}\n{job_title}\n{company}\n${addr}` },
+  { label: "Name, address", tpl: `{full_name}\n${addr}` },
+  { label: "Name, company, address", tpl: `{full_name}\n{company}\n${addr}` },
+  { label: "PRIVATE & CONFIDENTIAL, then name, company, address", tpl: `PRIVATE & CONFIDENTIAL\n{full_name}\n{company}\n${addr}` },
+  { label: "The Occupier, then name, address", tpl: `The Occupier\n{full_name}\n${addr}` },
+  { label: "The Home Owner, then name, address", tpl: `The Home Owner\n{full_name}\n${addr}` },
+  { label: "The Legal Owner, then name, address", tpl: `The Legal Owner\n{full_name}\n${addr}` },
+  { label: "Contains Marketing Content, then name, address", tpl: `Contains Marketing Content\n{full_name}\n${addr}` },
+  { label: "Surname, job title, company, address", tpl: `{lastname}\n{job_title}\n{company}\n${addr}` },
+  ...(withCounty ? [
+    { label: "Name, job title, company, address with county", tpl: "{full_name}\n{job_title}\n{company}\n{address1}\n{address2} {address3}\n{city}\n{county}\n{postcode}" },
+    { label: "Name, company, address – town, county and postcode in capitals on one line", tpl: "{full_name}\n{company}\n{address1}\n{address2} {address3}\n{UC:city} {UC:county} {UC:postcode}" },
+  ] : []),
+];
+export const ADDRESS_PRESETS = { GB: presets(ukAddr, true), US: presets(usAddr, false) };
+export const presetsFor = (country) => ["United States", "Canada", "US", "CA"].includes(country) ? ADDRESS_PRESETS.US : ADDRESS_PRESETS.GB;
+export const ADDRESS_FIELDS = {
+  GB: ["full_name", "firstname", "lastname", "job_title", "company", "address1", "address2", "address3", "city", "county", "postcode", "country"],
+  US: ["full_name", "firstname", "lastname", "job_title", "company", "address1", "address2", "city", "state", "zipcode", "country"],
 };
+// A made-up recipient for the address preview
+export const SAMPLE_RECIPIENT = {
+  GB: { full_name: "Sarah Patel", firstname: "Sarah", lastname: "Patel", job_title: "Practice Manager", company: "Harbour Lane Dental", address1: "12 Harbour Lane", address2: "Redcliffe", address3: "", city: "Bristol", county: "Avon", postcode: "BS1 4RT", country: "United Kingdom" },
+  IE: { full_name: "Ciara Byrne", firstname: "Ciara", lastname: "Byrne", job_title: "Office Manager", company: "Liffey Smiles", address1: "4 Quay Street", address2: "", address3: "", city: "Dublin 2", county: "Co. Dublin", postcode: "D02 X285", country: "Ireland" },
+  US: { full_name: "Jordan Reyes", firstname: "Jordan", lastname: "Reyes", job_title: "Office Manager", company: "Pinecrest Health", address1: "880 Elm Street", address2: "Suite 200", city: "Denver", state: "CO", zipcode: "80202", country: "United States" },
+};
+export const renderAddress = (tpl, r) => tpl.split("\n")
+  .map(line => line.replace(/\{(UC:)?(\w+)\}/g, (_, uc, k) => { const v = r[k] ?? ""; return uc ? v.toUpperCase() : v; }).replace(/\s+/g, " ").trim())
+  .filter(Boolean);
+// Countries for a country-specific format. The real build would list every country.
+export const COUNTRIES = ["Ireland", "United Kingdom", "United States", "Canada", "Jersey", "Guernsey", "Isle of Man", "France", "Germany", "Spain", "Netherlands", "Belgium", "Italy", "Australia", "New Zealand"];
 // Envelope sizes (width × height), so the Envelope preview isn't drawn at the page size
 export const ENVELOPE_SIZE = {
   "C5 window": [229, 162], "C5 plain": [229, 162], "C4 plain": [324, 229], "DL window": [220, 110], "C6 coloured": [162, 114],
@@ -19,9 +50,8 @@ const base = (region) => {
   const uk = region === "UK";
   return {
     unit: uk ? "mm" : "in", width: "", height: "", bleed: uk ? 3 : 0.125, minPages: 1, maxPages: 2,
-    envelope: "None", insert: "None", forceClass: "",
-    address: { page: "Page 1", x: "", y: "", w: "", h: "", defaultFormat: ADDRESS_FORMATS[uk ? "GB" : region === "CA" ? "CA" : "US"][0],
-      formats: { GB: ADDRESS_FORMATS.GB[0], US: ADDRESS_FORMATS.US[0], CA: ADDRESS_FORMATS.CA[0] } },
+    envelope: "None", insert: "None", forceClass: "", // "" = customer chooses, "first" or "standard"
+    address: { page: "Page 1", x: "", y: "", w: "", h: "", format: ADDRESS_PRESETS[uk ? "GB" : "US"][0].tpl, countryFormats: [] },
     returnAddress: { on: false, page: "Page 1", x: "", y: "", w: "", h: "", font: "Poppins", size: uk ? 7 : 7, lineHeight: 1.2, colour: "#1A1A1A", align: "Left", text: "" },
     ppi: { name: "", page: "Page 1", x: "", y: "", w: "", h: "" },
     folds: [], highlights: [], clears: [],
@@ -71,11 +101,12 @@ export const fullSpecFor = (code, region) => FULL_SPECS[code] ? JSON.parse(JSON.
 export const DEMO_FULL = {
   UK: { code: "C5-PLUS-DL-INSERT", name: "C5 envelope – A4 letter folded with DL leaflet insert", region: "UK", copyFrom: "C5-PLUS",
     spec: mm({ ...JSON.parse(JSON.stringify(FULL_SPECS["C5-PLUS"])), insert: "DL leaflet",
+      address: { ...FULL_SPECS["C5-PLUS"].address, countryFormats: [{ country: "Ireland", format: ADDRESS_PRESETS.GB[10].tpl }] },
       clears: [{ page: "Envelope", x: 95, y: 55, w: 110, h: 60 }],
       highlights: [{ label: "Insert fold edge", page: "Page 1", x: 0, y: 140, w: 210, h: 17 }],
       returnAddress: { ...base("UK").returnAddress, on: true, page: "Envelope", x: 10, y: 10, w: 80, h: 12, text: "If undelivered, return to: PO Box 123, Bristol BS1 1AA" } }) },
   US: { code: "US-9X12-FLAT-BROCHURE", name: "9x12 flat envelope – 4-page brochure", region: "US", copyFrom: "US-LETTER",
-    spec: inch({ width: 8.5, height: 11, minPages: 4, maxPages: 4, envelope: "9x12 flat", forceClass: "USPS First Class flat",
+    spec: inch({ width: 8.5, height: 11, minPages: 4, maxPages: 4, envelope: "9x12 flat", forceClass: "first",
       address: { ...base("US").address, page: "Envelope", x: 4.5, y: 4, w: 4, h: 1.5 },
       returnAddress: { ...base("US").returnAddress, on: true, page: "Envelope", x: 0.5, y: 0.5, w: 3, h: 0.75, text: "PO Box 456, Denver CO 80202" },
       ppi: { name: "USPS First Class flat", page: "Envelope", x: 10, y: 0.5, w: 1.5, h: 1 },

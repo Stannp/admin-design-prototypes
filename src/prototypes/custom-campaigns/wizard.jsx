@@ -3,7 +3,7 @@ import {
   Icon, ICONS, btnPrimary, btnSecondary, btnGreen, btnDemo, Pill, Card, Field, Input, Textarea,
   Notice, Breadcrumb, KV, Select, money, fmtDate, pruneErrors, GatedButton, scrollToFirstError,
 } from './ui';
-import { ADDONS, DIRECTORS } from './data';
+import { ADDONS, DIRECTORS, postageName, FIRST_CLASS_IDS } from './data';
 
 const STEPS = ["Details", "Artwork", "Recipients", "Production note", "Price and billing", "Review and schedule"];
 
@@ -99,23 +99,20 @@ const AddonPicker = ({ region, value, onChange, invalid }) => {
   const [group, setGroup] = useState("All");
   const all = ADDONS[region] || [];
   const groups = ["All", ...new Set(all.map(a => a.group))];
-  const list = all.filter(a => group === "All" || a.group === group).filter(a => !q || a.name.toLowerCase().includes(q.toLowerCase()));
-  const toggle = (a) => {
-    if (a.group === "Postage") onChange([...value.filter(id => all.find(x => x.id === id)?.group !== "Postage"), a.id]);
-    else onChange(value.includes(a.id) ? value.filter(id => id !== a.id) : [...value, a.id]);
-  };
+  const list = all.filter(a => group === "All" || a.group === group).filter(a => !q || (a.name + " " + a.code).toLowerCase().includes(q.toLowerCase()));
+  const toggle = (a) => onChange(value.includes(a.id) ? value.filter(id => id !== a.id) : [...value, a.id]);
   return (
     <PickList invalid={invalid} placeholder={{ text: "Search add-ons", value: q, onChange: setQ }}
       chips={groups.map(g => [g, g])} chip={group} onChip={setGroup} empty={`No add-ons match "${q}".`}
       rows={list.map(a => (
         <label key={a.id} className={rowCls(value.includes(a.id))}>
-          <input type={a.group === "Postage" ? "radio" : "checkbox"} checked={value.includes(a.id)} onChange={() => toggle(a)} className="accent-[#415DE5]" />
-          <span className="text-sm text-d-fg flex-1">{a.name}</span>
+          <input type="checkbox" checked={value.includes(a.id)} onChange={() => toggle(a)} className="accent-[#415DE5]" />
+          <span className="text-sm text-d-fg flex-1">{a.name} <code className="font-mono text-[11px] text-d-fg-3 ml-1">{a.code}</code></span>
           <span className="text-xs text-d-fg-3 w-40">{a.group}</span>
-          {a.staffOnly ? <Pill tone="orange">Custom</Pill> : <Pill tone="neutral">Standard</Pill>}
+          {a.accountOnly ? <Pill tone="orange">This account</Pill> : <Pill tone="neutral">Standard</Pill>}
         </label>
       ))}
-      footer={<span className="text-d-fg-3">{value.length} selected. Choose one Postage add-on.</span>} />
+      footer={<span className="text-d-fg-3">{value.length} selected. Postage: <strong className="font-semibold text-d-fg-2">{postageName(region, value)}</strong>{!value.some(id => FIRST_CLASS_IDS.includes(id)) && " – tick First class to send it first class."}</span>} />
   );
 };
 
@@ -223,7 +220,7 @@ const RecipientPicker = ({ groups, value, onChange, invalid }) => {
 };
 
 const MISSING_LABEL = {
-  name: "a name", format: "a format", addons: "a postage add-on", sendDate: "a dispatch date", artwork: "the artwork",
+  name: "a name", format: "a format", sendDate: "a dispatch date", artwork: "the artwork",
   groupId: "a recipient list", price: "the agreed price", quoteRef: "the quote reference", quoteApproved: "the customer's quote approval",
   directorBy: "the approving director", directorDate: "the director approval date",
 };
@@ -233,8 +230,6 @@ const validateStep = (step, d, region) => {
   if (step === 0) {
     if (!d.name.trim()) e.name = "Enter a name.";
     if (!d.format) e.format = "Choose a format.";
-    const postage = (ADDONS[region] || []).filter(a => a.group === "Postage").map(a => a.id);
-    if (!d.addons.some(id => postage.includes(id))) e.addons = "Choose a Postage add-on.";
     if (!d.sendDate) e.sendDate = "Choose a dispatch date.";
   }
   if (step === 1 && !d.artwork) e.artwork = "Add the artwork.";
@@ -271,7 +266,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
 
   const fmt = formats.find(f => f.code === draft.format);
   const group = account.groups.find(g => g.id === draft.groupId);
-  const addonNames = (ADDONS[account.region] || []).filter(a => draft.addons.includes(a.id)).map(a => a.name);
+  const addonNames = (ADDONS[account.region] || []).filter(a => a.group !== "Postage" && draft.addons.includes(a.id)).map(a => a.name);
   const cur = account.currency;
   const editing = !!draft.editingId;
 
@@ -308,7 +303,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
                     return t && t.format !== code ? { ...d, format: code, templateId: null, artSource: "designer", artwork: "", variables: [] } : { ...d, format: code };
                   })} />
               </Field>
-              <Field label="Add-ons" required error={errors.addons} className="col-span-2" hint="Postage, paper, tracking and production extras. Standard add-ons are the ones customers can choose; custom ones are set up by staff.">
+              <Field label="Add-ons" error={errors.addons} className="col-span-2" hint="Optional. Lists every add-on in Pricing for this region and format, plus any set up just for this account. Only a few examples are shown in this prototype.">
                 <AddonPicker region={account.region} value={draft.addons} onChange={(v) => setDraft(d => ({ ...d, addons: v }))} invalid={!!errors.addons} />
               </Field>
               <Field label="Dispatch date" required error={errors.sendDate}>
@@ -401,6 +396,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
             <KV k="Account">{account.name} · {account.region} · #{account.id}</KV>
             <KV k="Name">{draft.name}</KV>
             <KV k="Format"><code className="font-mono text-[13px]">{draft.format}</code> <span className="text-d-fg-3">– {fmt?.name}</span> {fmt?.type === "custom" && <Pill tone="orange">Staff only</Pill>}</KV>
+            <KV k="Postage">{postageName(account.region, draft.addons)}</KV>
             <KV k="Add-ons">{addonNames.join(", ") || "—"}</KV>
             <KV k="Dispatch">{fmtDate(draft.sendDate)}</KV>
             <KV k="Artwork">{draft.artwork}{draft.variables.length > 0 && <span className="text-d-fg-3"> · variables {draft.variables.map(v => `{${v}}`).join(" ")}</span>}</KV>
