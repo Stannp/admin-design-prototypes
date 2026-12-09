@@ -24,7 +24,6 @@ const SCENARIOS = [
 
 let nextId = 704001;
 let nextTemplateId = 9901;
-let seq = 1; // orders approval requests and replies on the Bulk Mailer page
 
 export default function CustomCampaignsPrototype() {
   const navigate = useNavigate();
@@ -58,38 +57,32 @@ export default function CustomCampaignsPrototype() {
   const scheduledText = "Scheduled. Now shows in the customer's account. Sales notified to raise the invoice.";
 
   // Wizard finished: save as draft or schedule. Also used when editing a draft.
-  const submit = (action, approval) => {
+  const submit = (action) => {
     const fmt = formats.find(f => f.code === draft.format);
     const group = account.groups.find(g => g.id === draft.groupId);
     const fields = {
       name: draft.name || "Untitled Bulk Mailer", format: draft.format || "—", formatName: fmt?.name || "—",
       addons: draft.addons, sendDate: draft.sendDate, artwork: draft.artwork, variables: draft.variables,
       groupName: group?.name || "—", recipients: group?.count || 0, invalid: group?.invalid || 0, note: draft.note,
-      price: Number(draft.price) || 0, quoteRef: draft.quoteRef,
+      price: Number(draft.price) || 0, quoteRef: draft.quoteRef, quoteFile: draft.quoteFile,
+      lowMargin: draft.lowMargin, directorBy: draft.lowMargin ? draft.directorBy : "", directorDate: draft.lowMargin ? draft.directorDate : "",
     };
     let id = draft.editingId;
     if (id) {
       updateCampaign(id, c => {
         let audit = [...c.audit, { at: nowStamp(), who: pp, text: "Draft edited" }];
         if (action === "schedule") audit = [...audit, { at: nowStamp(), who: pp, text: scheduledText }];
-        let approvalRequests = c.approvalRequests || [];
-        if (approval) {
-          audit = [...audit, { at: nowStamp(), who: pp, text: `Director approval email sent to ${approval.to}` }];
-          approvalRequests = [...approvalRequests, { to: approval.to, by: pp, at: nowStamp(), note: approval.note, seq: seq++ }];
-        }
-        return { ...c, ...fields, status: action === "schedule" ? "Scheduled" : "Draft", audit, approvalRequests };
+        return { ...c, ...fields, status: action === "schedule" ? "Scheduled" : "Draft", audit };
       });
     } else {
       id = nextId++;
       const audit = [{ at: nowStamp(), who: pp, text: "Set up in the admin tool" }];
       if (action === "schedule") audit.push({ at: nowStamp(), who: pp, text: scheduledText });
-      if (approval) audit.push({ at: nowStamp(), who: pp, text: `Director approval email sent to ${approval.to}` });
-      const c = { id, ...fields, by: pp, createdBy: pp, status: action === "schedule" ? "Scheduled" : "Draft", audit,
-        approvalRequests: approval ? [{ to: approval.to, by: pp, at: nowStamp(), note: approval.note, seq: seq++ }] : [] };
+      const c = { id, ...fields, by: pp, createdBy: pp, status: action === "schedule" ? "Scheduled" : "Draft", audit };
       setCampaigns(all => ({ ...all, [acctKey]: [c, ...all[acctKey]] }));
     }
     setDraft(EMPTY_DRAFT);
-    showToast(approval ? `Saved as draft and approval email sent to ${approval.to}` : action === "schedule" ? "Bulk Mailer scheduled" : draft.editingId ? "Changes saved" : "Saved as draft. It's hidden from the customer.");
+    showToast(action === "schedule" ? "Bulk Mailer scheduled" : draft.editingId ? "Changes saved" : "Saved as draft. It's hidden from the customer.");
     go(`campaign/${id}`);
   };
 
@@ -97,26 +90,13 @@ export default function CustomCampaignsPrototype() {
     updateCampaign(id, c => ({ ...c, status: "Scheduled", audit: [...c.audit, { at: nowStamp(), who: pp, text: scheduledText }] }));
     showToast("Bulk Mailer scheduled");
   };
-  const requestApproval = (id, { to, note }) => {
-    const at = nowStamp();
-    updateCampaign(id, c => ({ ...c,
-      approvalRequests: [...(c.approvalRequests || []), { to, by: pp, at, note, seq: seq++ }],
-      audit: [...c.audit, { at, who: pp, text: `Director approval email sent to ${to}` }] }));
-    showToast(`Approval email sent to ${to}`);
-  };
-  const recordReply = (id, { from, outcome, received, note }) => {
-    const at = nowStamp();
-    updateCampaign(id, c => ({ ...c,
-      approvalReplies: [...(c.approvalReplies || []), { from, outcome, received, note, recordedBy: pp, at, seq: seq++ }],
-      audit: [...c.audit, { at, who: pp, text: `Director's reply recorded: ${outcome} by ${from}${note ? ` – "${note}"` : ""}` }] }));
-    showToast(`Recorded: ${outcome} by ${from}`);
-  };
   const editDraft = (c, step = 0) => {
     const group = account.groups.find(g => g.name === c.groupName);
     setDraft({ ...EMPTY_DRAFT, editingId: c.id, name: c.name, format: c.format, addons: c.addons, sendDate: c.sendDate,
       artSource: c.artwork?.startsWith("Template:") ? "template" : c.variables?.length ? "designer" : "pdf",
       artwork: c.artwork, variables: c.variables || [], groupId: group?.id || null, note: c.note,
-      price: c.price, quoteRef: c.quoteRef, quoteApproved: true, step });
+      price: c.price, quoteRef: c.quoteRef, quoteFile: c.quoteFile || "", quoteApproved: true,
+      lowMargin: !!c.lowMargin, directorBy: c.directorBy || "", directorDate: c.directorDate || "", step });
     go("new");
   };
   const startFormat = (from) => { setReturnTo(from); go("formats/new"); };
@@ -141,7 +121,7 @@ export default function CustomCampaignsPrototype() {
     const c = list.find(x => String(x.id) === parts[1]);
     page = !c
       ? <div className="text-d-fg-3">Bulk Mailer not found. <span className="underline cursor-pointer" onClick={() => go()}>Back to the account</span></div>
-      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={(step) => editDraft(c, step)} onRequestApproval={(r) => requestApproval(c.id, r)} onRecordReply={(r) => recordReply(c.id, r)} onToast={showToast} />;
+      : <CampaignView campaign={c} account={account} onBack={() => go()} onBook={() => schedule(c.id)} onEdit={(step) => editDraft(c, step)} onToast={showToast} />;
   } else if (parts[0] === "formats") {
     nav = "Format Templates";
     if (parts[1] === "new") {

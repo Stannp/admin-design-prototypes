@@ -5,7 +5,7 @@ export const STAFF = {
   director: { name: "Jordan Lee", role: "Director" },
 };
 
-// Who "Send for director approval" can email (made-up names)
+// Directors Sales get lower-margin quotes approved by (made-up names)
 export const DIRECTORS = [
   { name: "Jordan Lee", email: "jordan.lee@…" },
   { name: "Priya Shah", email: "priya.shah@…" },
@@ -138,13 +138,14 @@ export const DEMO_FILL = {
     name: "Bristol launch – C5 pack", format: "C5-PLUS", addons: ["uk-2nd", "uk-350", "uk-hand"], sendDate: "2026-12-16",
     artSource: "designer", artwork: "Designed in the Designer", variables: ["firstname", "practice", "appointment_date"], groupId: 3,
     note: "A5 postcard insert (customer artwork, page 3–4). 120gsm letter, 350gsm insert.",
-    price: 8950, quoteRef: "Q-2026-1184", quoteApproved: true,
+    price: 8950, quoteRef: "Q-2026-1184", quoteFile: "Q-2026-1184 Harbour Lane Dental.xlsx", quoteApproved: true,
+    lowMargin: true, directorBy: "Priya Shah", directorDate: "2026-12-04",
   },
   "us-new-format": {
     name: "Wellness reminder – 9x12 flat pack", format: "US-9X12-FLAT-BROCHURE", addons: ["us-1st", "us-matte"], sendDate: "2026-12-18",
     artSource: "pdf", artwork: "pinecrest-wellness-brochure.pdf", variables: [], groupId: 1,
     note: "Flat 9x12 envelope, 4-page brochure. Matte stock.",
-    price: 19800, quoteRef: "Q-2026-1191", quoteApproved: true,
+    price: 19800, quoteRef: "Q-2026-1191", quoteFile: "Q-2026-1191 Pinecrest Health.xlsx", quoteApproved: true,
   },
 };
 

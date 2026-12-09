@@ -1,16 +1,16 @@
 import { useState, useMemo, useEffect } from 'react';
 import {
   Icon, ICONS, btnPrimary, btnSecondary, btnGreen, btnDemo, Pill, Card, Field, Input, Textarea,
-  Notice, Breadcrumb, KV, money, fmtDate, pruneErrors, GatedButton, scrollToFirstError,
+  Notice, Breadcrumb, KV, Select, money, fmtDate, pruneErrors, GatedButton, scrollToFirstError,
 } from './ui';
-import { ADDONS } from './data';
-import { ApprovalModal } from './campaign';
+import { ADDONS, DIRECTORS } from './data';
 
 const STEPS = ["Details", "Artwork", "Recipients", "Production note", "Price and billing", "Review and schedule"];
 
 export const EMPTY_DRAFT = {
   editingId: null, name: "", format: "", addons: [], sendDate: "", artSource: "designer", artwork: "", variables: [], templateId: null,
-  groupId: null, note: "", price: "", quoteRef: "", quoteApproved: false, step: 0,
+  groupId: null, note: "", price: "", quoteRef: "", quoteFile: "", quoteApproved: false,
+  lowMargin: false, directorBy: "", directorDate: "", step: 0,
 };
 
 // `skipped` maps a step index to the label shown while that step isn't needed (e.g. Artwork when a template is used)
@@ -225,6 +225,7 @@ const RecipientPicker = ({ groups, value, onChange, invalid }) => {
 const MISSING_LABEL = {
   name: "a name", format: "a format", addons: "a postage add-on", sendDate: "a dispatch date", artwork: "the artwork",
   groupId: "a recipient list", price: "the agreed price", quoteRef: "the quote reference", quoteApproved: "the customer's quote approval",
+  directorBy: "the approving director", directorDate: "the director approval date",
 };
 
 const validateStep = (step, d, region) => {
@@ -240,15 +241,15 @@ const validateStep = (step, d, region) => {
   if (step === 2 && !d.groupId) e.groupId = "Choose the recipient list.";
   if (step === 4) {
     if (!(Number(d.price) > 0)) e.price = "Enter the agreed price.";
-    if (!d.quoteRef.trim()) e.quoteRef = "Enter the quote reference.";
     if (!d.quoteApproved) e.quoteApproved = "The customer must have approved the quote before this can be scheduled.";
+    if (d.lowMargin && !d.directorBy) e.directorBy = "Choose the director who approved it.";
+    if (d.lowMargin && !d.directorDate) e.directorDate = "Enter the date it was approved.";
   }
   return e;
 };
 
 export default function NewBulkMailer({ account, formats, templates, draft, setDraft, demo, onCancel, onCreateFormat, onSubmit, onToast }) {
   const [errors, setErrors] = useState({});
-  const [askApproval, setAskApproval] = useState(false);
   // Clear a field's error as soon as it's fixed
   useEffect(() => {
     if (!Object.keys(errors).length) return;
@@ -346,8 +347,8 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
               <Field label={`Agreed price (${cur})`} required error={errors.price} hint="The price on the quote the customer approved.">
                 <Input type="number" value={draft.price} onChange={set("price")} invalid={!!errors.price} placeholder="0.00" />
               </Field>
-              <Field label="Quote reference" required error={errors.quoteRef}>
-                <Input value={draft.quoteRef} onChange={set("quoteRef")} invalid={!!errors.quoteRef} placeholder="e.g. Q-2026-1184" />
+              <Field label="Quote reference (optional)" hint="Whatever Sales call the quote, so it can be found later.">
+                <Input value={draft.quoteRef} onChange={set("quoteRef")} placeholder="e.g. Q-2026-1184" />
               </Field>
               <Field label="Billing" className="col-span-2" hint="No card payment is taken. Sales are notified to raise the invoice when it's scheduled.">
                 <div className="px-3 py-2.5 rounded-md border border-d-border-2 bg-d-bg-2 text-sm text-d-fg">Manual invoice, raised by Sales</div>
@@ -358,6 +359,39 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
                   The customer approved this quote by email
                 </label>
               </Field>
+              <Field label="Quote file (optional)" className="col-span-2" hint="The quote Sales sent the customer, usually an Excel file. Kept with the Bulk Mailer for reference.">
+                {draft.quoteFile ? (
+                  <div className="flex items-center gap-3 px-3 py-2.5 rounded-md border border-d-border-2 bg-d-bg-2 text-sm text-d-fg">
+                    <Icon d={ICONS.file || ICONS.download} /> <span className="flex-1">{draft.quoteFile}</span>
+                    <button className="bg-transparent border-0 text-d-fg-3 hover:text-d-fg cursor-pointer text-xs font-sans" onClick={() => setDraft(d => ({ ...d, quoteFile: "" }))}>Remove</button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 px-3 py-4 rounded-md border border-dashed border-d-border-2 bg-d-bg-2 text-sm text-d-fg-3 cursor-pointer hover:text-d-fg">
+                    <input type="file" accept=".xlsx,.xls,.csv,.pdf" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) setDraft(d => ({ ...d, quoteFile: f.name })); }} />
+                    Upload the quote (Excel or PDF)
+                  </label>
+                )}
+              </Field>
+              <div className="col-span-2 border-t border-d-border pt-5">
+                <label className="flex items-center gap-2.5 text-sm text-d-fg cursor-pointer">
+                  <input type="checkbox" checked={draft.lowMargin} onChange={set("lowMargin")} className="w-4 h-4 accent-[#415DE5]" />
+                  Lower margin – approved by a director
+                </label>
+                <p className="mt-1.5 mb-0 text-xs text-d-fg-3">Sales get lower-margin quotes approved before the job comes to Pre-production. This is only a record of it.</p>
+              </div>
+              {draft.lowMargin && (
+                <>
+                  <Field label="Approved by" required error={errors.directorBy}>
+                    <Select value={draft.directorBy} onChange={set("directorBy")} invalid={!!errors.directorBy}>
+                      <option value="">Choose a director</option>
+                      {DIRECTORS.map(x => <option key={x.name}>{x.name}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Date approved" required error={errors.directorDate}>
+                    <Input type="date" value={draft.directorDate} onChange={set("directorDate")} invalid={!!errors.directorDate} />
+                  </Field>
+                </>
+              )}
             </div>
           </Card>
         )}
@@ -373,7 +407,8 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
             <KV k="Recipients">{group?.name} · {group?.count.toLocaleString("en-GB")} ({group?.invalid} invalid)</KV>
             <KV k="Production note">{draft.note || <span className="text-d-fg-4">None</span>}</KV>
             <KV k="Price">{money(cur, draft.price)}</KV>
-            <KV k="Quote">{draft.quoteRef} · approved by the customer by email</KV>
+            <KV k="Quote">{draft.quoteRef || "No reference"} · approved by the customer by email{draft.quoteFile && <span className="text-d-fg-3"> · {draft.quoteFile}</span>}</KV>
+            <KV k="Margin">{draft.lowMargin ? <>Lower margin · approved by {draft.directorBy} on {fmtDate(draft.directorDate)}</> : "Standard"}</KV>
             <KV k="Billing">Manual invoice, raised by Sales</KV>
             <div className="mt-5"><Notice tone="indigo" icon={ICONS.mail}>Send the proof to the customer by secure file transfer before you schedule it. Scheduling shows it in the customer's account and tells Sales to raise the invoice.</Notice></div>
           </Card>
@@ -385,7 +420,6 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
           {step === 5 && (
             <>
               <button className={btnSecondary} onClick={() => onToast("Proof downloaded: " + (draft.name || "bulk-mailer") + " – proof.pdf")}><Icon d={ICONS.download} /> Download proof</button>
-              <button className={btnSecondary} onClick={() => setAskApproval(true)}><Icon d={ICONS.mail} /> Send for director approval</button>
               <button className={btnGreen} onClick={() => onSubmit("schedule")}><Icon d={ICONS.check} /> Schedule Bulk Mailer</button>
             </>
           )}
@@ -394,13 +428,6 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
         </div>
       </div>
 
-      {askApproval && (
-        <ApprovalModal account={account} onClose={() => setAskApproval(false)}
-          details={{ name: draft.name, formatName: fmt?.name, price: draft.price, quoteRef: draft.quoteRef, sendDate: draft.sendDate, recipients: group?.count }}
-          subtitle="Saves the Bulk Mailer as a draft and emails the director. You can schedule it afterwards. They reply by email, as today."
-          sendLabel="Save draft and send email"
-          onSend={(r) => { setAskApproval(false); onSubmit("draft", r); }} />
-      )}
     </>
   );
 }
