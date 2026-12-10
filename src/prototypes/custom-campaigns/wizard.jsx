@@ -8,10 +8,14 @@ import { ADDONS, DIRECTORS, postageName, FIRST_CLASS_IDS } from './data';
 const STEPS = ["Details", "Artwork", "Recipients", "Production note", "Price and billing", "Review and schedule"];
 
 export const EMPTY_DRAFT = {
-  editingId: null, name: "", format: "", addons: [], sendDate: "", artSource: "designer", artwork: "", variables: [], templateId: null,
-  groupId: null, note: "", price: "", quoteRef: "", quoteFile: "", quoteApproved: false,
-  lowMargin: false, directorBy: "", directorDate: "", step: 0,
+  editingId: null, name: "", format: "", addons: [], sendDate: "", artSource: "designer", artwork: "", variables: [], templateId: null, pdfEdited: false, inserts: [],
+  groupId: null, note: "", price: "", volume: "", quoteRef: "", quoteFile: "", quoteApproved: false,
+  lowMargin: null, directorBy: "", directorDate: "", step: 0, // lowMargin is null until Standard or Lower margin is chosen
 };
+
+// An insert: its own name, format and artwork (Pre-production, 10 Dec)
+const BLANK_INSERT = { name: "", format: "", artSource: "designer", artwork: "", variables: [], templateId: null, pdfEdited: false };
+export const artLabel = (x) => x.artwork ? `${x.artwork}${x.pdfEdited ? " (edited in the Designer)" : ""}` : "—";
 
 // `skipped` maps a step index to the label shown while that step isn't needed (e.g. Artwork when a template is used)
 const Stepper = ({ steps, step, onJump, maxReached, skipped = {} }) => (
@@ -94,6 +98,18 @@ export const FormatPicker = ({ formats, region, value, onChange, onCreateFormat,
   );
 };
 
+// Compact format choice for an insert: the same list of formats, as a dropdown
+const InsertFormatSelect = ({ formats, region, value, onChange, invalid }) => {
+  const list = formats.filter(f => f.region === region);
+  return (
+    <Select value={value} onChange={e => onChange(e.target.value)} invalid={invalid}>
+      <option value="">Choose a format</option>
+      <optgroup label="Customer formats">{list.filter(f => f.type !== "custom").map(f => <option key={f.code} value={f.code}>{f.code} – {f.name}</option>)}</optgroup>
+      <optgroup label="Staff-only formats">{list.filter(f => f.type === "custom").map(f => <option key={f.code} value={f.code}>{f.code} – {f.name}</option>)}</optgroup>
+    </Select>
+  );
+};
+
 const AddonPicker = ({ region, value, onChange, invalid }) => {
   const [q, setQ] = useState("");
   const [group, setGroup] = useState("All");
@@ -117,17 +133,18 @@ const AddonPicker = ({ region, value, onChange, invalid }) => {
 };
 
 // Artwork: a PDF, the Designer (for variables and custom fields), or one of the customer's templates
-export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true, error }) => {
+export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true, allowSupplied = false, error }) => {
   const [q, setQ] = useState("");
   const src = draft.artSource;
-  const setSrc = (s) => setDraft(d => ({ ...d, artSource: s, artwork: "", variables: [], templateId: null, fromTemplateStart: false }));
+  const setSrc = (s) => setDraft(d => ({ ...d, artSource: s, artwork: s === "supplied" ? "Supplied – nothing to print" : "", variables: [], templateId: null, fromTemplateStart: false, pdfEdited: false }));
   // Same order as the campaign wizard: Designer, customer template, PDF
   const sources = [["designer", "Build it in the Designer", "For variables, custom fields and layout changes"]];
   if (allowTemplate) sources.push(["template", "Use one of the customer's templates", "Start from a template already on their account"]);
   sources.push(["pdf", "Upload a PDF", "Finished artwork from the customer"]);
+  if (allowSupplied) sources.push(["supplied", "Supplied – nothing to print", "e.g. a brochure the client sends, a BRE or a promo item"]);
   return (
     <div className="flex flex-col gap-5">
-      <div className={`grid gap-3 ${allowTemplate ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`grid gap-3 ${sources.length === 4 ? "grid-cols-4" : sources.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {sources.map(([id, l, h]) => (
           <button key={id} onClick={() => setSrc(id)} className={`text-left rounded-lg border p-4 cursor-pointer font-sans ${src === id ? "border-indigo bg-d-indigo-bg" : "border-d-border-2 bg-d-bg-2 hover:border-d-fg-4"}`}>
             <div className="text-sm font-semibold text-d-fg">{l}</div>
@@ -139,8 +156,13 @@ export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true
       {src === "pdf" && (draft.artwork ? (
         <div className="flex items-center gap-4 bg-d-bg-2 border border-d-border-2 rounded-lg p-4">
           <span className="w-10 h-12 rounded bg-d-card-2 inline-flex items-center justify-center text-d-fg-3"><Icon d={ICONS.file} size={20} /></span>
-          <div className="flex-1"><div className="text-sm font-medium text-d-fg">{draft.artwork}</div><div className="text-xs text-d-fg-3 mt-0.5">4 pages · sizes and bleed match the format</div></div>
-          <button className={btnSecondary} onClick={() => setDraft(d => ({ ...d, artwork: "" }))}>Replace</button>
+          <div className="flex-1">
+            <div className="text-sm font-medium text-d-fg">{draft.artwork}</div>
+            <div className="text-xs text-d-fg-3 mt-0.5">4 pages · sizes and bleed match the format{draft.pdfEdited && <span className="text-d-green-fg"> · Edited in the Designer</span>}</div>
+          </div>
+          <button className={btnSecondary} title="Opens the PDF in the Designer on the customer's account, to change text, images or add variables"
+            onClick={() => setDraft(d => ({ ...d, pdfEdited: true }))}>{draft.pdfEdited ? "Edit again" : "Edit in the Designer"}</button>
+          <button className={btnSecondary} onClick={() => setDraft(d => ({ ...d, artwork: "", pdfEdited: false }))}>Replace</button>
         </div>
       ) : (
         <label className="flex flex-col items-center gap-2 border-2 border-dashed border-d-border-2 rounded-lg py-10 cursor-pointer text-d-fg-3 hover:border-indigo hover:text-d-fg">
@@ -175,6 +197,9 @@ export const ArtworkPicker = ({ draft, setDraft, templates, allowTemplate = true
               {t.by && <Pill tone="indigo">Staff</Pill>}
             </label>
           ))} />
+      )}
+      {src === "supplied" && (
+        <div className="bg-d-bg-2 border border-d-border-2 rounded-lg p-4 text-sm text-d-fg-2">Nothing is printed for this insert. Add who supplies it and when it arrives in the production note.</div>
       )}
       {error && <span className="text-xs text-d-red-fg">{error}</span>}
     </div>
@@ -221,8 +246,13 @@ const RecipientPicker = ({ groups, value, onChange, invalid }) => {
 
 const MISSING_LABEL = {
   name: "a name", format: "a format", sendDate: "a dispatch date", artwork: "the artwork",
-  groupId: "a recipient list", price: "the agreed price", quoteRef: "the quote reference", quoteApproved: "the customer's quote approval",
+  groupId: "a recipient list", price: "the agreed price", volume: "the volume", quoteFile: "the quote file", lowMargin: "the margin", quoteRef: "the quote reference", quoteApproved: "the customer's quote approval",
   directorBy: "the approving director", directorDate: "the director approval date",
+};
+
+const insertLabel = (k) => {
+  const m = k.match(/^ins(Name|Format|Art)(\d+)$/);
+  return m && `insert ${Number(m[2]) + 1} ${{ Name: "name", Format: "format", Art: "artwork" }[m[1]]}`;
 };
 
 const validateStep = (step, d, region) => {
@@ -231,11 +261,21 @@ const validateStep = (step, d, region) => {
     if (!d.name.trim()) e.name = "Enter a name.";
     if (!d.format) e.format = "Choose a format.";
     if (!d.sendDate) e.sendDate = "Choose a dispatch date.";
+    d.inserts.forEach((x, i) => {
+      if (!x.name.trim()) e[`insName${i}`] = "Name the insert.";
+      if (!x.format) e[`insFormat${i}`] = "Choose the insert's format.";
+    });
   }
-  if (step === 1 && !d.artwork) e.artwork = "Add the artwork.";
+  if (step === 1) {
+    if (!d.artwork) e.artwork = "Add the artwork.";
+    d.inserts.forEach((x, i) => { if (!x.artwork) e[`insArt${i}`] = "Add the artwork for this insert."; });
+  }
   if (step === 2 && !d.groupId) e.groupId = "Choose the recipient list.";
   if (step === 4) {
     if (!(Number(d.price) > 0)) e.price = "Enter the agreed price.";
+    if (!(Number.isInteger(Number(d.volume)) && Number(d.volume) > 0)) e.volume = "Enter the number of pieces quoted, as a whole number.";
+    if (!d.quoteFile) e.quoteFile = "Upload the quote.";
+    if (d.lowMargin === null) e.lowMargin = "Choose standard or lower margin.";
     if (!d.quoteApproved) e.quoteApproved = "The customer must have approved the quote before this can be scheduled.";
     if (d.lowMargin && !d.directorBy) e.directorBy = "Choose the director who approved it.";
     if (d.lowMargin && !d.directorDate) e.directorDate = "Enter the date it was approved.";
@@ -256,11 +296,12 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
   const set = (k) => (e) => setDraft(d => ({ ...d, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const go = (s) => { setDraft(d => ({ ...d, step: s })); setMaxReached(m => Math.max(m, s)); setErrors({}); };
   // With a template, the Artwork step (1) is skipped in both directions
-  const usingTemplate = !!draft.templateId && !!draft.fromTemplateStart;
+  // (not when there are inserts, as they still need their own artwork)
+  const usingTemplate = !!draft.templateId && !!draft.fromTemplateStart && draft.inserts.length === 0;
   const nextStep = (s) => (usingTemplate && s + 1 === 1 ? 2 : s + 1);
   const prevStep = (s) => (usingTemplate && s - 1 === 1 ? 0 : s - 1);
   const pending = validateStep(step, draft, account.region);
-  const missing = Object.keys(pending).map(k => MISSING_LABEL[k] || k);
+  const missing = Object.keys(pending).map(k => MISSING_LABEL[k] || insertLabel(k) || k);
   const next = () => { setErrors(pending); if (Object.keys(pending).length === 0) go(nextStep(step)); else scrollToFirstError(); };
   const fillDemo = () => { setErrors({}); setDraft(d => ({ ...d, ...demo })); setMaxReached(STEPS.length - 1); };
 
@@ -269,6 +310,10 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
   const addonNames = (ADDONS[account.region] || []).filter(a => a.group !== "Postage" && draft.addons.includes(a.id)).map(a => a.name);
   const cur = account.currency;
   const editing = !!draft.editingId;
+  const setInsert = (i, patch) => setDraft(d => ({ ...d, inserts: d.inserts.map((x, j) => j === i ? { ...x, ...patch } : x) }));
+  // ArtworkPicker works on one piece; this points it at insert i
+  const insertSetter = (i) => (fn) => setDraft(d => ({ ...d, inserts: d.inserts.map((x, j) => j === i ? (typeof fn === "function" ? fn(x) : fn) : x) }));
+  const fmtName = (code) => formats.find(f => f.code === code)?.name;
 
   return (
     <>
@@ -303,6 +348,35 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
                     return t && t.format !== code ? { ...d, format: code, templateId: null, artSource: "designer", artwork: "", variables: [] } : { ...d, format: code };
                   })} />
               </Field>
+              <div className="col-span-2 border-t border-d-border pt-5">
+                <div className="text-sm font-semibold text-d-fg">Inserts <span className="font-normal text-d-fg-3">(optional)</span></div>
+                <p className="mt-1 mb-4 text-xs text-d-fg-3">Anything that goes in the envelope with the main piece. Each insert can be a different format. You add the artwork for each one on the Artwork step.</p>
+                <div className="flex flex-col gap-3">
+                  {draft.inserts.map((x, i) => (
+                    <div key={i} className="bg-d-bg-2 border border-d-border-2 rounded-lg p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-d-fg-3">Insert {i + 1}</span>
+                        <button className="bg-transparent border-0 text-d-fg-3 hover:text-d-red-fg cursor-pointer text-xs font-sans" onClick={() => setDraft(d => ({ ...d, inserts: d.inserts.filter((_, j) => j !== i) }))}>Remove</button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <Field label="Name" required error={errors[`insName${i}`]}>
+                          <Input value={x.name} onChange={e => setInsert(i, { name: e.target.value })} invalid={!!errors[`insName${i}`]} placeholder="e.g. Whitening offer postcard" />
+                        </Field>
+                        <Field label="Format" required error={errors[`insFormat${i}`]}>
+                          <InsertFormatSelect formats={formats} region={account.region} value={x.format} invalid={!!errors[`insFormat${i}`]}
+                            onChange={(code) => {
+                              if (x.format === code) return;
+                              const noPrint = formats.find(f => f.code === code)?.noPrint;
+                              setInsert(i, noPrint ? { format: code, artSource: "supplied", artwork: "Supplied – nothing to print", templateId: null, variables: [], pdfEdited: false }
+                                : { format: code, ...(x.artSource === "template" || x.artSource === "supplied" ? { artSource: "designer", artwork: "", templateId: null, variables: [] } : {}) });
+                            }} />
+                        </Field>
+                      </div>
+                    </div>
+                  ))}
+                  <button className={`${btnSecondary} w-fit`} onClick={() => setDraft(d => ({ ...d, inserts: [...d.inserts, { ...BLANK_INSERT }] }))}><Icon d={ICONS.plus} /> Add an insert</button>
+                </div>
+              </div>
               <Field label="Add-ons" error={errors.addons} className="col-span-2" hint="Optional. Lists every add-on in Pricing for this region and format, plus any set up just for this account. Only a few examples are shown in this prototype.">
                 <AddonPicker region={account.region} value={draft.addons} onChange={(v) => setDraft(d => ({ ...d, addons: v }))} invalid={!!errors.addons} />
               </Field>
@@ -315,7 +389,23 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
 
         {step === 1 && (
           <Card title="Artwork">
-            <ArtworkPicker draft={draft} setDraft={setDraft} templates={templates} error={errors.artwork} />
+            {draft.inserts.length === 0 ? (
+              <ArtworkPicker draft={draft} setDraft={setDraft} templates={templates} error={errors.artwork} />
+            ) : (
+              <div className="flex flex-col gap-6">
+                {[{ title: "Main piece", x: draft, set: setDraft, err: errors.artwork },
+                  ...draft.inserts.map((x, i) => ({ title: `Insert ${i + 1}: ${x.name || "Unnamed"}`, x, set: insertSetter(i), err: errors[`insArt${i}`] }))].map((p, i) => (
+                  <div key={i} className={i > 0 ? "border-t border-d-border pt-6" : ""}>
+                    <div className="flex items-baseline gap-2 mb-3">
+                      <span className="text-sm font-semibold text-d-fg">{p.title}</span>
+                      <code className="font-mono text-xs text-d-fg-3">{p.x.format}</code>
+                      <span className="text-xs text-d-fg-3">{fmtName(p.x.format)}</span>
+                    </div>
+                    <ArtworkPicker draft={p.x} setDraft={p.set} templates={templates} error={p.err} allowSupplied={i > 0} />
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         )}
 
@@ -330,7 +420,7 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
 
         {step === 3 && (
           <Card title="Production note">
-            <Field label="Note for production" hint="Internal only. The customer doesn't see it. For example the insert, paper weight or envelope.">
+            <Field label="Note for production" hint="Internal only. The customer doesn't see it. For example paper weights, the envelope or how the inserts are packed.">
               <Textarea rows={4} value={draft.note} onChange={set("note")} placeholder="e.g. A5 postcard insert, 350gsm. Customer artwork pages 3–4." />
             </Field>
           </Card>
@@ -342,7 +432,13 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
               <Field label={`Agreed price (${cur})`} required error={errors.price} hint="The price on the quote the customer approved.">
                 <Input type="number" value={draft.price} onChange={set("price")} invalid={!!errors.price} placeholder="0.00" />
               </Field>
-              <Field label="Quote reference (optional)" hint="Whatever Sales call the quote, so it can be found later.">
+              <Field label="Volume" required error={errors.volume} hint="The number of pieces on the quote.">
+                <Input type="number" min="1" step="1" value={draft.volume} onChange={set("volume")} invalid={!!errors.volume} placeholder="e.g. 18650" />
+              </Field>
+              {group && Number(draft.volume) > 0 && Number(draft.volume) !== group.count - group.invalid && (
+                <div className="col-span-2"><Notice>The quote is for {Number(draft.volume).toLocaleString("en-GB")} pieces, but the recipient list has {(group.count - group.invalid).toLocaleString("en-GB")} valid addresses. Check they match before you schedule it.</Notice></div>
+              )}
+              <Field label="Quote reference (optional)" className="col-span-2" hint="Whatever Sales call the quote, so it can be found later.">
                 <Input value={draft.quoteRef} onChange={set("quoteRef")} placeholder="e.g. Q-2026-1184" />
               </Field>
               <Field label="Billing" className="col-span-2" hint="No card payment is taken. Sales are notified to raise the invoice when it's scheduled.">
@@ -354,25 +450,30 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
                   The customer approved this quote by email
                 </label>
               </Field>
-              <Field label="Quote file (optional)" className="col-span-2" hint="The quote Sales sent the customer, usually an Excel file. Kept with the Bulk Mailer for reference.">
+              <Field label="Quote file" required error={errors.quoteFile} className="col-span-2" hint="The quote Sales sent the customer, usually an Excel file. Kept with the Bulk Mailer for reference.">
                 {draft.quoteFile ? (
                   <div className="flex items-center gap-3 px-3 py-2.5 rounded-md border border-d-border-2 bg-d-bg-2 text-sm text-d-fg">
                     <Icon d={ICONS.file || ICONS.download} /> <span className="flex-1">{draft.quoteFile}</span>
                     <button className="bg-transparent border-0 text-d-fg-3 hover:text-d-fg cursor-pointer text-xs font-sans" onClick={() => setDraft(d => ({ ...d, quoteFile: "" }))}>Remove</button>
                   </div>
                 ) : (
-                  <label className="flex items-center justify-center gap-2 px-3 py-4 rounded-md border border-dashed border-d-border-2 bg-d-bg-2 text-sm text-d-fg-3 cursor-pointer hover:text-d-fg">
+                  <label className={`flex items-center justify-center gap-2 px-3 py-4 rounded-md border border-dashed bg-d-bg-2 ${errors.quoteFile ? "border-d-red-fg" : "border-d-border-2"} text-sm text-d-fg-3 cursor-pointer hover:text-d-fg`}>
                     <input type="file" accept=".xlsx,.xls,.csv,.pdf" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) setDraft(d => ({ ...d, quoteFile: f.name })); }} />
                     Upload the quote (Excel or PDF)
                   </label>
                 )}
               </Field>
               <div className="col-span-2 border-t border-d-border pt-5">
-                <label className="flex items-center gap-2.5 text-sm text-d-fg cursor-pointer">
-                  <input type="checkbox" checked={draft.lowMargin} onChange={set("lowMargin")} className="w-4 h-4 accent-[#415DE5]" />
-                  Lower margin – approved by a director
-                </label>
-                <p className="mt-1.5 mb-0 text-xs text-d-fg-3">Sales get lower-margin quotes approved before the job comes to Pre-production. This is only a record of it.</p>
+                <Field label="Margin" required error={errors.lowMargin} hint="Sales get lower-margin quotes approved by a director before the job comes to Pre-production. This is only a record of it.">
+                  <div className={`flex gap-3 ${errors.lowMargin ? "rounded-md border border-d-red-fg p-2" : ""}`}>
+                    {[[false, "Standard margin"], [true, "Lower margin – approved by a director"]].map(([v, l]) => (
+                      <label key={l} className={`flex items-center gap-2.5 text-sm text-d-fg cursor-pointer px-3 py-2.5 rounded-md border ${draft.lowMargin === v ? "border-indigo bg-d-indigo-bg" : "border-d-border-2 bg-d-bg-2"}`}>
+                        <input type="radio" name="margin" checked={draft.lowMargin === v} onChange={() => setDraft(d => ({ ...d, lowMargin: v }))} className="accent-[#415DE5]" />
+                        {l}
+                      </label>
+                    ))}
+                  </div>
+                </Field>
               </div>
               {draft.lowMargin && (
                 <>
@@ -399,10 +500,12 @@ export default function NewBulkMailer({ account, formats, templates, draft, setD
             <KV k="Postage">{postageName(account.region, draft.addons)}</KV>
             <KV k="Add-ons">{addonNames.join(", ") || "—"}</KV>
             <KV k="Dispatch">{fmtDate(draft.sendDate)}</KV>
-            <KV k="Artwork">{draft.artwork}{draft.variables.length > 0 && <span className="text-d-fg-3"> · variables {draft.variables.map(v => `{${v}}`).join(" ")}</span>}</KV>
+            <KV k="Inserts">{draft.inserts.length ? draft.inserts.map((x, i) => <div key={i}>{x.name} · <code className="font-mono text-[13px]">{x.format}</code> · <span className="text-d-fg-3">{artLabel(x)}</span></div>) : "None"}</KV>
+            <KV k="Artwork">{artLabel(draft)}{draft.variables.length > 0 && <span className="text-d-fg-3"> · variables {draft.variables.map(v => `{${v}}`).join(" ")}</span>}</KV>
             <KV k="Recipients">{group?.name} · {group?.count.toLocaleString("en-GB")} ({group?.invalid} invalid)</KV>
             <KV k="Production note">{draft.note || <span className="text-d-fg-4">None</span>}</KV>
             <KV k="Price">{money(cur, draft.price)}</KV>
+            <KV k="Volume">{Number(draft.volume).toLocaleString("en-GB")} pieces</KV>
             <KV k="Quote">{draft.quoteRef || "No reference"} · approved by the customer by email{draft.quoteFile && <span className="text-d-fg-3"> · {draft.quoteFile}</span>}</KV>
             <KV k="Margin">{draft.lowMargin ? <>Lower margin · approved by {draft.directorBy} on {fmtDate(draft.directorDate)}</> : "Standard"}</KV>
             <KV k="Billing">Manual invoice, raised by Sales</KV>

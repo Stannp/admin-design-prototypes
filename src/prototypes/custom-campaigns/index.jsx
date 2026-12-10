@@ -62,10 +62,10 @@ export default function CustomCampaignsPrototype() {
     const group = account.groups.find(g => g.id === draft.groupId);
     const fields = {
       name: draft.name || "Untitled Bulk Mailer", format: draft.format || "—", formatName: fmt?.name || "—",
-      addons: draft.addons, sendDate: draft.sendDate, artwork: draft.artwork, variables: draft.variables,
+      addons: draft.addons, sendDate: draft.sendDate, artwork: draft.artwork, variables: draft.variables, pdfEdited: draft.pdfEdited, inserts: draft.inserts,
       groupName: group?.name || "—", recipients: group?.count || 0, invalid: group?.invalid || 0, note: draft.note,
-      price: Number(draft.price) || 0, quoteRef: draft.quoteRef, quoteFile: draft.quoteFile,
-      lowMargin: draft.lowMargin, directorBy: draft.lowMargin ? draft.directorBy : "", directorDate: draft.lowMargin ? draft.directorDate : "",
+      price: Number(draft.price) || 0, volume: Number(draft.volume) || 0, quoteRef: draft.quoteRef, quoteFile: draft.quoteFile,
+      lowMargin: !!draft.lowMargin, directorBy: draft.lowMargin ? draft.directorBy : "", directorDate: draft.lowMargin ? draft.directorDate : "",
     };
     let id = draft.editingId;
     if (id) {
@@ -94,8 +94,8 @@ export default function CustomCampaignsPrototype() {
     const group = account.groups.find(g => g.name === c.groupName);
     setDraft({ ...EMPTY_DRAFT, editingId: c.id, name: c.name, format: c.format, addons: c.addons, sendDate: c.sendDate,
       artSource: c.artwork?.startsWith("Template:") ? "template" : c.variables?.length ? "designer" : "pdf",
-      artwork: c.artwork, variables: c.variables || [], groupId: group?.id || null, note: c.note,
-      price: c.price, quoteRef: c.quoteRef, quoteFile: c.quoteFile || "", quoteApproved: true,
+      artwork: c.artwork, variables: c.variables || [], pdfEdited: !!c.pdfEdited, inserts: c.inserts || [], groupId: group?.id || null, note: c.note,
+      price: c.price, volume: c.volume || "", quoteRef: c.quoteRef, quoteFile: c.quoteFile || "", quoteApproved: true,
       lowMargin: !!c.lowMargin, directorBy: c.directorBy || "", directorDate: c.directorDate || "", step });
     go("new");
   };

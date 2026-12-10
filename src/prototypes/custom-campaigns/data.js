@@ -66,6 +66,17 @@ export const SEED_FORMATS = [
   { code: "C5-PLUS", name: "C5 envelope – A4 letter folded with insert", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-06-11" },
   { code: "A4-LETTER-A5-INSERT", name: "A4 letter with A5 postcard insert", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-08-22" },
   { code: "C4-BROCHURE", name: "C4 envelope – A4 brochure, 8 pages", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-04-30" },
+  // Item types Pre-production use on UK custom jobs (custom jobs breakdown, 10 Dec), most requested first.
+  // Used for the main piece or as an insert.
+  { code: "A5-FLYER", name: "A5 flyer (enveloped postcard)", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10" },
+  { code: "A3-FOLDED-A4", name: "A3 folded to A4", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10" },
+  { code: "BROCHURE-A5", name: "A5 brochure / booklet", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10" },
+  { code: "BROCHURE-A4", name: "A4 brochure / booklet", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10" },
+  { code: "GREETINGS-CARD-A5", name: "A5 greetings card", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10" },
+  { code: "DL-FLYER", name: "DL postcard / flyer", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10" },
+  { code: "A3-FOLDED-A5", name: "A3 folded to A5", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10" },
+  { code: "PROMO-ITEM", name: "Promo item (not printed, e.g. drinks fobs)", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10", noPrint: true },
+  { code: "BRE", name: "Business reply envelope (BRE)", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-12-10", noPrint: true },
   { code: "SQUARE-CARD-C6", name: "Square greeting card in coloured envelope", region: "UK", type: "custom", folders: ["Default", "UK mailing house"], updated: "2026-09-05" },
   { code: "US-LETTER", name: "8.5x11 letter in #10 window envelope", region: "US", type: "standard", folders: ["Default", "US print partner"], updated: "2026-02-14" },
   { code: "US-6X9-POSTCARD", name: "6x9 postcard", region: "US", type: "standard", folders: ["Default", "US print partner"], updated: "2026-02-14" },
@@ -78,7 +89,7 @@ export const SEED_FORMATS = [
 export const FORMAT_SPECS = {
   "A4-LETTER": { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 window", fold: "Half fold", insert: "None", addressOn: "Page 1 (through the window)", x: 20, y: 45, w: 90, h: 40, ppi: "UK second class" },
   "A5-POSTCARD": { unit: "mm", width: 210, height: 148, pages: 2, trim: 3, bleed: 3, envelope: "None", fold: "None", insert: "None", addressOn: "Back page", x: 110, y: 60, w: 85, h: 40, ppi: "UK second class" },
-  "C5-PLUS": { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 plain", fold: "Half fold", insert: "A5 postcard", addressOn: "Envelope", x: 100, y: 60, w: 100, h: 45, ppi: "UK second class" },
+  "C5-PLUS": { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 non-windowed", fold: "Half fold", insert: "A5 postcard", addressOn: "Envelope", x: 100, y: 60, w: 100, h: 45, ppi: "UK second class" },
   "A4-LETTER-A5-INSERT": { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 window", fold: "Half fold", insert: "A5 postcard", addressOn: "Page 1 (through the window)", x: 20, y: 45, w: 90, h: 40, ppi: "UK second class" },
   "US-LETTER": { unit: "in", width: 8.5, height: 11, pages: 2, trim: 0, bleed: 0.125, envelope: "#10 window", fold: "Tri-fold", insert: "None", addressOn: "Page 1 (through the window)", x: 0.75, y: 2, w: 4, h: 1.125, ppi: "USPS First Class" },
   "US-6X9-POSTCARD": { unit: "in", width: 9, height: 6, pages: 2, trim: 0.125, bleed: 0.125, envelope: "None", fold: "None", insert: "None", addressOn: "Back page", x: 5, y: 2.5, w: 3.5, h: 1.5, ppi: "USPS Marketing Mail" },
@@ -88,7 +99,7 @@ const BLANK_SPEC = { unit: "mm", width: "", height: "", pages: 2, trim: 0, bleed
 export const specFor = (code, region) => FORMAT_SPECS[code] || { ...BLANK_SPEC, unit: region === "UK" ? "mm" : "in", bleed: region === "UK" ? 3 : 0.125 };
 
 export const OPTIONS = {
-  envelope: { UK: ["None", "C5 window", "C5 plain", "C4 plain", "DL window", "C6 coloured"], US: ["None", "#10 window", "6x9 window", "9x12 flat"], CA: ["None", "#10 window", "9x12 flat"] },
+  envelope: { UK: ["None", "C5 window", "C5 window – custom", "C5 non-windowed", "C5 non-windowed – custom", "C4 window", "C4 non-windowed", "C4 non-windowed – custom", "DL window", "C6 coloured"], US: ["None", "#10 window", "6x9 window", "9x12 flat"], CA: ["None", "#10 window", "9x12 flat"] },
   fold: ["None", "Half fold", "Tri-fold", "Z-fold"],
   insert: { UK: ["None", "A5 postcard", "A6 postcard", "DL leaflet"], US: ["None", "6x9 postcard", "4x6 postcard", "Reply envelope"], CA: ["None", "6x9 postcard", "4x6 postcard"] },
   addressOn: ["Page 1 (through the window)", "Back page", "Envelope"],
@@ -132,15 +143,21 @@ export const DEMO_FILL = {
   "uk-brief": {
     name: "Bristol launch – C5 pack", format: "C5-PLUS", addons: ["uk-conf"], sendDate: "2026-12-16",
     artSource: "designer", artwork: "Designed in the Designer", variables: ["firstname", "practice", "appointment_date"], groupId: 3,
-    note: "A5 postcard insert (customer artwork, page 3–4). 120gsm letter, 350gsm insert.",
-    price: 8950, quoteRef: "Q-2026-1184", quoteFile: "Q-2026-1184 Harbour Lane Dental.xlsx", quoteApproved: true,
+    inserts: [
+      { name: "Whitening offer postcard", format: "A6-POSTCARD", artSource: "template", templateId: 5502, artwork: "Template: Whitening offer", variables: ["firstname"], pdfEdited: false },
+      { name: "Practice price list", format: "A5-POSTCARD", artSource: "pdf", templateId: null, artwork: "harbour-lane-price-list.pdf", variables: [], pdfEdited: true },
+    ],
+    note: "120gsm letter, 350gsm inserts. Price list behind the postcard.",
+    price: 8950, volume: 18650, quoteRef: "Q-2026-1184", quoteFile: "Q-2026-1184 Harbour Lane Dental.xlsx", quoteApproved: true,
     lowMargin: true, directorBy: "Priya Shah", directorDate: "2026-12-04",
   },
   "us-new-format": {
     name: "Wellness reminder – 9x12 flat pack", format: "US-9X12-FLAT-BROCHURE", addons: ["us-1st"], sendDate: "2026-12-18",
     artSource: "pdf", artwork: "pinecrest-wellness-brochure.pdf", variables: [], groupId: 1,
+    inserts: [{ name: "Refer a friend card", format: "US-4X6-POSTCARD", artSource: "designer", templateId: null, artwork: "Designed in the Designer", variables: ["firstname"], pdfEdited: false }],
     note: "Flat 9x12 envelope, 4-page brochure. Matte stock.",
-    price: 19800, quoteRef: "Q-2026-1191", quoteFile: "Q-2026-1191 Pinecrest Health.xlsx", quoteApproved: true,
+    price: 19800, volume: 12776, quoteRef: "Q-2026-1191", quoteFile: "Q-2026-1191 Pinecrest Health.xlsx", quoteApproved: true,
+    lowMargin: false,
   },
 };
 
@@ -151,7 +168,7 @@ export const DEMO_NEW_FORMAT = {
     name: "C5 envelope – A4 letter folded with DL leaflet insert",
     region: "UK",
     copyFrom: "C5-PLUS",
-    spec: { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 plain", fold: "Half fold", insert: "DL leaflet", addressOn: "Envelope", x: 100, y: 60, w: 100, h: 45, ppi: "UK second class" },
+    spec: { unit: "mm", width: 210, height: 297, pages: 2, trim: 0, bleed: 3, envelope: "C5 non-windowed", fold: "Half fold", insert: "DL leaflet", addressOn: "Envelope", x: 100, y: 60, w: 100, h: 45, ppi: "UK second class" },
   },
   US: {
     code: "US-9X12-FLAT-BROCHURE",

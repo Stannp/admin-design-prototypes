@@ -41,7 +41,7 @@ export const renderAddress = (tpl, r) => tpl.split("\n")
 export const COUNTRIES = ["Ireland", "United Kingdom", "United States", "Canada", "Jersey", "Guernsey", "Isle of Man", "France", "Germany", "Spain", "Netherlands", "Belgium", "Italy", "Australia", "New Zealand"];
 // Envelope sizes (width × height), so the Envelope preview isn't drawn at the page size
 export const ENVELOPE_SIZE = {
-  "C5 window": [229, 162], "C5 plain": [229, 162], "C4 plain": [324, 229], "DL window": [220, 110], "C6 coloured": [162, 114],
+  "C5 window": [229, 162], "C5 window – custom": [229, 162], "C5 non-windowed": [229, 162], "C5 non-windowed – custom": [229, 162], "C4 window": [324, 229], "C4 non-windowed": [324, 229], "C4 non-windowed – custom": [324, 229], "DL window": [220, 110], "C6 coloured": [162, 114],
   "#10 window": [9.5, 4.125], "6x9 window": [9, 6], "9x12 flat": [12, 9],
 };
 export const FONTS = ["Poppins", "Arial", "Helvetica", "Open Sans", "Times New Roman"];
@@ -79,7 +79,7 @@ export const FULL_SPECS = {
     clears: [{ page: "Page 2", x: 105, y: 5, w: 100, h: 138 }],
     barcode: { on: true, x: 110, y: 105, w: 60, h: 6, content: "Mail item ID", length: 20 },
     layup: { sheetW: 450, sheetH: 320, across: 2, down: 2, duplex: true, overlap: 0, margin: 5 } }),
-  "C5-PLUS": mm({ width: 210, height: 297, minPages: 2, maxPages: 2, envelope: "C5 plain", insert: "A5 postcard",
+  "C5-PLUS": mm({ width: 210, height: 297, minPages: 2, maxPages: 2, envelope: "C5 non-windowed", insert: "A5 postcard",
     address: { ...base("UK").address, page: "Envelope", x: 100, y: 60, w: 100, h: 45 },
     ppi: { name: "UK second class", page: "Envelope", x: 185, y: 10, w: 35, h: 20 },
     folds: [{ dir: "Horizontal", at: 148.5 }],

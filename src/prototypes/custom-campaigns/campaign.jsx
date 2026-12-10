@@ -3,6 +3,7 @@ import {
   Icon, ICONS, btnSecondary, btnGreen, btnPrimary, Pill, STATUS_TONE, Card, Notice, Breadcrumb, KV, Modal, Field, Select, Textarea, Input, btnDanger, money, fmtDate,
 } from './ui';
 import { STAFF, ADDONS, postageName } from './data';
+import { artLabel } from './wizard';
 
 // ---- Bulk Mailer page in Filament ----
 // A row with an Edit link that opens that step of the Bulk Mailer (drafts only)
@@ -51,13 +52,17 @@ export function CampaignView({ campaign: c, account, onBack, onBook, onEdit, onT
             <EditRow k="Postage" step={0} onEdit={onEdit} editable={draftEdit}>{postageName(account.region, c.addons)}</EditRow>
             <EditRow k="Add-ons" step={0} onEdit={onEdit} editable={draftEdit}>{(ADDONS[account.region] || []).filter(a => a.group !== "Postage" && c.addons.includes(a.id)).map(a => a.name).join(", ") || "—"}</EditRow>
             <EditRow k="Dispatch" step={0} onEdit={onEdit} editable={draftEdit}>{fmtDate(c.sendDate)}</EditRow>
-            <EditRow k="Artwork" step={1} onEdit={onEdit} editable={draftEdit}>{c.artwork}{c.variables?.length > 0 && <span className="text-d-fg-3"> · variables {c.variables.map(v => `{${v}}`).join(" ")}</span>}</EditRow>
+            <EditRow k="Inserts" step={0} onEdit={onEdit} editable={draftEdit}>
+              {c.inserts?.length ? c.inserts.map((x, i) => <div key={i}>{x.name} · <code className="font-mono text-[13px]">{x.format}</code> · <span className="text-d-fg-3">{artLabel(x)}</span></div>) : <span className="text-d-fg-4">None</span>}
+            </EditRow>
+            <EditRow k="Artwork" step={1} onEdit={onEdit} editable={draftEdit}>{artLabel(c)}{c.variables?.length > 0 && <span className="text-d-fg-3"> · variables {c.variables.map(v => `{${v}}`).join(" ")}</span>}</EditRow>
             <EditRow k="Recipients" step={2} onEdit={onEdit} editable={draftEdit}>{c.groupName} · {c.recipients.toLocaleString("en-GB")} ({c.invalid} invalid)</EditRow>
             <EditRow k="Production note" step={3} onEdit={onEdit} editable={draftEdit}>{c.note || <span className="text-d-fg-4">None</span>}</EditRow>
           </Card>
 
           <Card title="Price and billing">
             <EditRow k="Agreed price" step={4} onEdit={onEdit} editable={draftEdit}>{money(cur, c.price)}</EditRow>
+            <EditRow k="Volume" step={4} onEdit={onEdit} editable={draftEdit}>{c.volume ? `${c.volume.toLocaleString("en-GB")} pieces` : "—"}</EditRow>
             <EditRow k="Quote" step={4} onEdit={onEdit} editable={draftEdit}>
               {c.quoteRef || "No reference"} · approved by the customer by email
               {c.quoteFile && <div className="mt-1"><button onClick={() => onToast(`Downloaded: ${c.quoteFile}`)} className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-d-indigo-fg hover:underline cursor-pointer text-sm font-sans"><Icon d={ICONS.download} /> {c.quoteFile}</button></div>}
